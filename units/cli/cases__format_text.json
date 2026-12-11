@@ -1,0 +1,115 @@
+{
+ "函式": "_format_text",
+ "題": [
+  {
+   "名字": "aligned_only_report_has_header_and_summary_only",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    {
+     "repo": "r",
+     "exit_code": 0,
+     "summary": {
+      "aligned": 1,
+      "drift": 0,
+      "undecided": 0,
+      "decided": 0,
+      "stale_decisions": 0
+     },
+     "verdicts": [
+      {
+       "verdict": "aligned"
+      }
+     ],
+     "coverage": {}
+    }
+   ],
+   "預期": "zunenv: r (exit 0)\naligned=1 drift=0 undecided=0 decided=0 stale_decisions=0\n"
+  },
+  {
+   "名字": "non_aligned_verdicts_and_blind_spots_are_reported",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    {
+     "repo": "myrepo",
+     "exit_code": 3,
+     "summary": {
+      "aligned": 0,
+      "drift": 1,
+      "undecided": 1,
+      "decided": 1,
+      "stale_decisions": 1
+     },
+     "verdicts": [
+      {
+       "verdict": "aligned",
+       "finding_id": "a",
+       "var": "X",
+       "boundary": "app_runtime",
+       "reason": ""
+      },
+      {
+       "verdict": "drift",
+       "finding_id": "f1",
+       "var": "DB",
+       "boundary": "test",
+       "reason": "mismatch"
+      },
+      {
+       "verdict": "undecided",
+       "finding_id": "f2",
+       "var": "Y",
+       "boundary": "app_runtime"
+      }
+     ],
+     "coverage": {
+      "unsupported": [
+       "x"
+      ],
+      "unreadable": [
+       "a",
+       "b"
+      ],
+      "partial_parse": [
+       "c"
+      ]
+     }
+    }
+   ],
+   "預期": "zunenv: myrepo (exit 3)\naligned=0 drift=1 undecided=1 decided=1 stale_decisions=1\n[drift] f1 (DB@test) mismatch\n[undecided] f2 (Y@app_runtime) \nblind spots: unsupported=1 unreadable=2 partial_parse=1\n"
+  },
+  {
+   "名字": "missing_verdict_fields_fall_back_to_question_mark_and_partial_parse_blind_spot",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    {
+     "repo": "r",
+     "exit_code": 2,
+     "summary": {
+      "aligned": 0,
+      "drift": 1,
+      "undecided": 0,
+      "decided": 0,
+      "stale_decisions": 0
+     },
+     "verdicts": [
+      {}
+     ],
+     "coverage": {
+      "unsupported": [],
+      "unreadable": [],
+      "partial_parse": [
+       "p"
+      ]
+     }
+    }
+   ],
+   "預期": "zunenv: r (exit 2)\naligned=0 drift=1 undecided=0 decided=0 stale_decisions=0\n[?] ? (?@?) \nblind spots: unsupported=0 unreadable=0 partial_parse=1\n"
+  }
+ ]
+}

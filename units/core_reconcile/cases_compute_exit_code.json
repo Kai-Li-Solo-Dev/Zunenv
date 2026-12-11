@@ -1,0 +1,211 @@
+{
+ "函式": "compute_exit_code",
+ "題": [
+  {
+   "名字": "verdicts 不是 list of dict",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    "notalist",
+    {}
+   ],
+   "預期": {
+    "丟出": "ValueError"
+   }
+  },
+  {
+   "名字": "coverage 不是 dict",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    "notadict"
+   ],
+   "預期": {
+    "丟出": "ValueError"
+   }
+  },
+  {
+   "名字": "全部 aligned 且無 unreadable 回傳 0",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "aligned"
+     }
+    ],
+    {}
+   ],
+   "預期": 0
+  },
+  {
+   "名字": "非 aligned 且無 decision 回傳 1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "missing_declaration"
+     }
+    ],
+    {}
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "非 aligned 但有 active decision 回傳 0",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "missing_declaration",
+      "decision": {
+       "state": "active"
+      }
+     }
+    ],
+    {}
+   ],
+   "預期": 0
+  },
+  {
+   "名字": "非 aligned 但有 stale decision 回傳 1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "missing_declaration",
+      "decision": {
+       "state": "stale"
+      }
+     }
+    ],
+    {}
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "unreadable_count > 0 即使全部 aligned 也回傳 1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "aligned"
+     }
+    ],
+    {
+     "unreadable_count": 1
+    }
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "空 verdicts 且無 unreadable 回傳 0",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {}
+   ],
+   "預期": 0
+  },
+  {
+   "名字": "空 verdicts 且 unreadable_count 1 回傳 1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {
+     "unreadable_count": 1
+    }
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "decision 是 dict 但 state 不是 active 回傳 1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "missing_declaration",
+      "decision": {
+       "state": "pending"
+      }
+     }
+    ],
+    {}
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "decision 不是 dict 回傳 1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "missing_declaration",
+      "decision": "active"
+     }
+    ],
+    {}
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "多個 verdicts 其中一個非 aligned 但有 active decision 回傳 0",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "aligned"
+     },
+     {
+      "verdict": "missing_declaration",
+      "decision": {
+       "state": "active"
+      }
+     }
+    ],
+    {}
+   ],
+   "預期": 0
+  },
+  {
+   "名字": "多個 verdicts 其中一個非 aligned 且無 decision 回傳 1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "aligned"
+     },
+     {
+      "verdict": "missing_declaration"
+     }
+    ],
+    {}
+   ],
+   "預期": 1
+  }
+ ]
+}

@@ -1,0 +1,175 @@
+{
+ "函式": "_case_decls_only",
+ "題": [
+  {
+   "名字": "shadowed_by_undecided",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "X",
+    "b1",
+    [
+     {
+      "var": "X",
+      "file": "a.py",
+      "line": 1
+     }
+    ],
+    [
+     {
+      "boundary": "b1",
+      "file": "u.py",
+      "line": 1
+     }
+    ],
+    true,
+    false
+   ],
+   "預期": {
+    "finding_id": "b1::X",
+    "var": "X",
+    "boundary": "b1",
+    "verdict": "undecided",
+    "evidence": [
+     {
+      "var": "X",
+      "file": "a.py",
+      "line": 1
+     },
+     {
+      "boundary": "b1",
+      "file": "u.py",
+      "line": 1
+     }
+    ],
+    "rule_id": "core.shadowed_by_undecided",
+    "detail": "dynamic or unresolved reader in boundary",
+    "required": null,
+    "decision": null
+   }
+  },
+  {
+   "名字": "repo_blind_spot",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "X",
+    "b1",
+    [
+     {
+      "var": "X",
+      "file": "a.py",
+      "line": 1
+     }
+    ],
+    [],
+    false,
+    true
+   ],
+   "預期": {
+    "finding_id": "b1::X",
+    "var": "X",
+    "boundary": "b1",
+    "verdict": "undecided",
+    "evidence": [
+     {
+      "var": "X",
+      "file": "a.py",
+      "line": 1
+     }
+    ],
+    "rule_id": "core.repo_blind_spot",
+    "detail": "unsupported, partial, or unreadable files in coverage",
+    "required": null,
+    "decision": null
+   }
+  },
+  {
+   "名字": "unused_declaration",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "X",
+    "b1",
+    [
+     {
+      "var": "X",
+      "file": "a.py",
+      "line": 1
+     }
+    ],
+    [],
+    false,
+    false
+   ],
+   "預期": {
+    "finding_id": "b1::X",
+    "var": "X",
+    "boundary": "b1",
+    "verdict": "unused_declaration",
+    "evidence": [
+     {
+      "var": "X",
+      "file": "a.py",
+      "line": 1
+     }
+    ],
+    "rule_id": "core.unused_declaration",
+    "detail": "",
+    "required": null,
+    "decision": null
+   }
+  },
+  {
+   "名字": "shadowed_takes_precedence_over_blind_spot",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "X",
+    "b1",
+    [
+     {
+      "var": "X",
+      "file": "a.py",
+      "line": 1
+     }
+    ],
+    [
+     {
+      "boundary": "b1",
+      "file": "u.py",
+      "line": 1
+     }
+    ],
+    true,
+    true
+   ],
+   "預期": {
+    "finding_id": "b1::X",
+    "var": "X",
+    "boundary": "b1",
+    "verdict": "undecided",
+    "evidence": [
+     {
+      "var": "X",
+      "file": "a.py",
+      "line": 1
+     },
+     {
+      "boundary": "b1",
+      "file": "u.py",
+      "line": 1
+     }
+    ],
+    "rule_id": "core.shadowed_by_undecided",
+    "detail": "dynamic or unresolved reader in boundary",
+    "required": null,
+    "decision": null
+   }
+  }
+ ]
+}

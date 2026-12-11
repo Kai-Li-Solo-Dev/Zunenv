@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zunenv"
+version = "0.1.0"
+description = "Deterministic, boundary-aware static environment variable and deployment config checker"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Kai-Li-Solo-Dev/Zunenv"
+Repository = "https://github.com/Kai-Li-Solo-Dev/Zunenv"
+Issues = "https://github.com/Kai-Li-Solo-Dev/Zunenv/issues"
+
+[project.scripts]
+zunenv = "cli:main"
+
+[tool.setuptools]
+py-modules = [
+  "model",
+  "rules_default",
+  "core_reconcile",
+  "reader_python",
+  "reader_js_ts",
+  "reader_rust",
+  "reader_config",
+  "store",
+  "cli",
+]

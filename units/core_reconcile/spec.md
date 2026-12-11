@@ -1,0 +1,70 @@
+# core_reconcile Specification
+
+## Goal
+Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python stdlib + `model` only). Never hardcodes project-specific boundary lists, OS built-in tables, or third-party image lists. Enforces all fixed core guarantees: total MECE verdicts, proven-clean only, evidence on every non-aligned verdict, blind-spot degradation to `undecided`, human `Decision` overlay with fingerprint staleness, CI exit-code computation, and baseline inventory diffing.
+
+## Requirements
+1. **Verdict fingerprint helper (`verdict_fingerprint`)**:
+   - Input: `finding_id: str`, `evidence: list[dict]`.
+   - Raise `ValueError` if `finding_id` is not a non-empty `str` (after `.strip()`) or `evidence` is not a `list` of `dict`.
+   - Collect `str` `"fingerprint"` values from every dict in `evidence` that has one; if non-empty, sort them ascending and compute `norm_fingerprint("|".join(fps))`; otherwise compute `norm_fingerprint(finding_id.strip())`.
+   - Return the 12-char lowercase hex fingerprint.
+
+2. **Human Decision overlay (`apply_decisions`)**:
+   - Inputs: `verdicts: list[dict]`, `decisions: list[dict]`.
+   - Raise `ValueError` if `verdicts` or `decisions` is not a `list` of `dict`.
+   - Index `decisions` by `d["finding_id"]` (last entry wins if duplicate `finding_id`).
+   - For each verdict `v`, compute `cur_fp = verdict_fingerprint(v["finding_id"], v["evidence"])`.
+   - If `v["finding_id"]` is in the decision index:
+     - Let `state = "active"` if `d["fingerprint"] == cur_fp` else `"stale"`.
+     - Attach `decision_info = {"status": d["status"], "reason": d["reason"], "state": state, "target_boundary": d.get("target_boundary")}` to a shallow copy of `v` under key `"decision"`.
+     - **Never mutate `v["verdict"]`** (facts stay untouched; only `"decision"` metadata is attached).
+   - Otherwise keep a shallow copy of `v` with `"decision": None`.
+   - Return the new `list[dict]` in the original order.
+
+3. **Core boundary-scoped reconciliation (`reconcile`)**:
+   - Inputs: `facts: list[dict]`, `undecideds: list[dict]`, `coverage: dict`, `decisions: list[dict] | None = None`, `mismatch_rules: dict | None = None`, `reconcile_boundaries: list[str] | None = None`.
+   - Strict validation (raise `ValueError` on any violation):
+     - `facts` and `undecideds` must be `list` of `dict`; `coverage` must be a `dict`.
+     - `decisions` must be `None` or `list` of `dict`; `mismatch_rules` must be `None` or `dict`; `reconcile_boundaries` must be `None` or `list` of non-empty `str`.
+   - Determine target boundaries: if `reconcile_boundaries` is provided, reconcile only those boundaries; otherwise reconcile all distinct boundaries present in `facts` and `undecideds`, sorted ascending.
+   - Determine repo-wide blind spot: `has_repo_blind_spot = bool(coverage.get("unsupported")) or bool(coverage.get("partial_parse")) or bool(coverage.get("unreadable"))`.
+   - Cross-boundary mismatch checks (when `mismatch_rules` is provided):
+     - `build_boundaries` & `runtime_boundaries`: if a var has a `"declare"`/`"declare_commented"` fact in a build boundary and a `"read"` fact in a runtime boundary, with NO declaration in that runtime boundary → emit `make_verdict(var, runtime_boundary, "boundary_mismatch", evidence, "core.build_only_read_at_runtime", detail=...)`.
+     - `public_boundaries` & `secret_substrings`: if a var in a public boundary contains any uppercase substring in `secret_substrings` → emit `make_verdict(var, public_boundary, "boundary_mismatch", evidence, "core.secret_in_public_boundary", detail=...)`.
+   - Per-boundary reconciliation for each `(boundary, var)` not already emitted as `boundary_mismatch`:
+     - Partition facts into `reads` (`role == "read"`), `decls` (`role in {"declare", "declare_commented"}`). (`role == "write"` alone does not trigger `missing_declaration`.)
+     - Let `has_boundary_undecided = any(u.get("boundary") == boundary for u in undecideds)`.
+     - **Case 1 (`reads` and `decls` both non-empty)**:
+       - Check literal default conflict: collect non-`None` `"default"` strings from `reads` (`r_defs`) and from non-override `decls` (`is_override` is `False`, `d_defs`).
+       - If both `r_defs` and `d_defs` are non-empty and `r_defs.isdisjoint(d_defs)` → emit `"default_conflict"` (`rule_id="core.default_conflict"`) with evidence `[reads[0], non_override_decls[0]]`.
+       - Else → emit `"aligned"` (`rule_id="core.aligned"`) with evidence `[reads[0], decls[0]]`.
+     - **Case 2 (`reads` non-empty, `decls` empty)**:
+       - Compute `req`: `True` if any read has `required is True`; else `False` if all reads have `required is False`; else `None`.
+       - Emit `"missing_declaration"` (`rule_id="core.missing_declaration"`, `required=req`) with evidence `reads` (sorted by `(file, line)`).
+     - **Case 3 (`decls` non-empty, `reads` empty)**:
+       - If `has_boundary_undecided`: emit `"undecided"` (`rule_id="core.shadowed_by_undecided"`, detail noting dynamic/unresolved reader in boundary) with evidence `decls` + matching `undecideds`.
+       - Else if `has_repo_blind_spot`: emit `"undecided"` (`rule_id="core.repo_blind_spot"`, detail noting unsupported/partial/unreadable files in coverage) with evidence `decls`.
+       - Else: emit `"unused_declaration"` (`rule_id="core.unused_declaration"`) with evidence `decls`.
+   - Sort verdicts deterministically by `(boundary, var)`.
+   - If `decisions` is provided, run `apply_decisions(verdicts, decisions)` before returning.
+   - Return the final `list[dict]` of validated `Verdict` dicts.
+
+4. **Decision-aware CI exit code (`compute_exit_code`)**:
+   - Inputs: `verdicts: list[dict]`, `coverage: dict`.
+   - Raise `ValueError` if `verdicts` is not `list` of `dict` or `coverage` is not `dict`.
+   - Return `0` iff:
+     - `coverage.get("unreadable_count", 0) == 0`, AND
+     - every verdict `v` either has `v.get("verdict") == "aligned"` OR has an active human decision (`isinstance(v.get("decision"), dict) and v["decision"].get("state") == "active"`).
+   - Otherwise return `1`.
+
+5. **Baseline inventory diff (`diff_inventories`)**:
+   - Inputs: `baseline_vars: dict[str, list[str]]`, `current_vars: dict[str, list[str]]`.
+   - Raise `ValueError` if either input is not a `dict` mapping `str` to `list[str]`.
+   - Compare `(boundary, var)` pairs across both maps.
+   - Return `{"added": list[dict], "removed": list[dict], "unchanged_count": int}` where each item in `"added"` / `"removed"` is `{"boundary": b, "var": v}`, sorted ascending by `(boundary, var)`.
+
+## Scope & Boundaries
+- Pure logic only: no disk I/O, no subprocess, no network calls.
+- Depends ONLY on `model` (`make_verdict`, `norm_fingerprint`) and Python stdlib.
+- Never hardcodes any boundary names, OS built-in lists, or third-party image lists.

@@ -1,0 +1,33 @@
+{
+ "函式": "_default_config",
+ "題": [
+  {
+   "名字": "default_config_shape",
+   "reqs": [
+    2
+   ],
+   "參數": [],
+   "預期": {
+    "exclude_dirs": [],
+    "exclude_files": [],
+    "extra_external": [],
+    "service_owners": {},
+    "reconcile_boundaries": null
+   }
+  },
+  {
+   "名字": "default_config_fresh_object",
+   "reqs": [
+    2
+   ],
+   "參數": [],
+   "預期": {
+    "exclude_dirs": [],
+    "exclude_files": [],
+    "extra_external": [],
+    "service_owners": {},
+    "reconcile_boundaries": null
+   }
+  }
+ ]
+}

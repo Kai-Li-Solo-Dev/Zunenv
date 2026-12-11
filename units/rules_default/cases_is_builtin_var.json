@@ -1,0 +1,191 @@
+{
+ "函式": "is_builtin_var",
+ "題": [
+  {
+   "名字": "PATH 精確命中",
+   "reqs": [
+    1,
+    2
+   ],
+   "參數": [
+    "PATH",
+    null
+   ],
+   "預期": true
+  },
+  {
+   "名字": "CI 精確命中",
+   "reqs": [
+    1,
+    2
+   ],
+   "參數": [
+    "CI",
+    null
+   ],
+   "預期": true
+  },
+  {
+   "名字": "GITHUB_ 前綴命中",
+   "reqs": [
+    1,
+    2
+   ],
+   "參數": [
+    "GITHUB_TOKEN",
+    null
+   ],
+   "預期": true
+  },
+  {
+   "名字": "NPM_CONFIG_ 前綴命中",
+   "reqs": [
+    1,
+    2
+   ],
+   "參數": [
+    "NPM_CONFIG_REGISTRY",
+    null
+   ],
+   "預期": true
+  },
+  {
+   "名字": "NEXT_RUNTIME 前綴命中",
+   "reqs": [
+    1,
+    2
+   ],
+   "參數": [
+    "NEXT_RUNTIME",
+    null
+   ],
+   "預期": true
+  },
+  {
+   "名字": "VITE_ 非 builtin",
+   "reqs": [
+    1,
+    2
+   ],
+   "參數": [
+    "VITE_API_URL",
+    null
+   ],
+   "預期": false
+  },
+  {
+   "名字": "PATHX 非精確命中",
+   "reqs": [
+    1,
+    2
+   ],
+   "參數": [
+    "PATHX",
+    null
+   ],
+   "預期": false
+  },
+  {
+   "名字": "GITHUB 無底線非前綴命中",
+   "reqs": [
+    1,
+    2
+   ],
+   "參數": [
+    "GITHUB",
+    null
+   ],
+   "預期": false
+  },
+  {
+   "名字": "extra_external 命中",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "MY_VAR",
+    [
+     "MY_VAR"
+    ]
+   ],
+   "預期": true
+  },
+  {
+   "名字": "extra_external 未命中",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "MY_VAR",
+    [
+     "OTHER"
+    ]
+   ],
+   "預期": false
+  },
+  {
+   "名字": "extra_external 空 list 未命中",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "MY_VAR",
+    []
+   ],
+   "預期": false
+  },
+  {
+   "名字": "extra_external 為 None 未命中",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "MY_VAR",
+    null
+   ],
+   "預期": false
+  },
+  {
+   "名字": "name 非 str 拒絕",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    123,
+    null
+   ],
+   "預期": {
+    "丟出": "ValueError"
+   }
+  },
+  {
+   "名字": "extra_external 非 list 拒絕",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "MY_VAR",
+    "FOO"
+   ],
+   "預期": {
+    "丟出": "ValueError"
+   }
+  },
+  {
+   "名字": "extra_external 內含非 str 拒絕",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "MY_VAR",
+    [
+     "FOO",
+     1
+    ]
+   ],
+   "預期": {
+    "丟出": "ValueError"
+   }
+  }
+ ]
+}

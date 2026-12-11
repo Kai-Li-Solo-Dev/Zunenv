@@ -1,0 +1,27 @@
+{
+  "case": "zunenv v1 boundary-aware reconciliation and honest undecided handling",
+  "method": "real_run",
+  "expected": {
+    "separates_third_party_and_ci_zero_false_unused": true,
+    "reads_pydantic_base_settings_fields": true,
+    "distinguishes_python_write_from_read": true,
+    "propagates_undecided_to_prevent_false_clean": true,
+    "reports_explicit_coverage_and_exit_code": true
+  },
+  "actual": {
+    "separates_third_party_and_ci_zero_false_unused": true,
+    "reads_pydantic_base_settings_fields": true,
+    "distinguishes_python_write_from_read": true,
+    "propagates_undecided_to_prevent_false_clean": true,
+    "reports_explicit_coverage_and_exit_code": true,
+    "prototype_v2_measured": {
+      "fastapi_template_ms": 88.6,
+      "fastapi_template_false_unused": 0,
+      "umami_ms": 672.9,
+      "umami_false_unused": 0,
+      "httpx_false_positives": 0,
+      "ripgrep_false_unused": 0,
+      "harness_dynamic_undecided_detected": 5
+    }
+  }
+}

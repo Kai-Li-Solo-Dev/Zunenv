@@ -1,0 +1,159 @@
+import ast
+"""Rust reader: pure extraction of env var facts from `.rs` source text."""
+
+import re
+
+try:
+    from model import is_valid_env_name, make_fact, make_undecided
+    from rules_default import _validate_extra_external, is_builtin_var
+except ModuleNotFoundError:
+    import hashlib as _hl
+
+    _ENV_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+    _ROLES = frozenset({"read", "write", "declare", "declare_commented"})
+    _BUILTIN_PREFIXES = (
+        "GITHUB_", "ACTIONS_", "RUNNER_", "NPM_", "NPM_CONFIG_", "CARGO_",
+        "PYTEST_", "NEXT_RUNTIME", "UV_", "PIP_", "POETRY_", "PNPM_", "YARN_",
+    )
+    _BUILTIN_EXACT = frozenset({
+        "PATH", "HOME", "USER", "USERNAME", "LOGNAME", "SHELL", "PWD", "OLDPWD",
+        "TERM", "COLORTERM", "NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE",
+        "TZ", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TEMP", "TMP", "CI",
+        "NODE_ENV", "NODE_OPTIONS", "PYTHONPATH", "PYTHONUNBUFFERED",
+        "PYTHONDONTWRITEBYTECODE", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
+        "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy",
+        "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
+        "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME",
+        "EDITOR", "VISUAL", "PAGER", "HOSTNAME", "PORT", "HOST", "USERPROFILE",
+        "APPDATA", "LOCALAPPDATA", "SYSTEMROOT", "COMSPEC", "OUT_DIR", "RUST_LOG",
+        "RUST_BACKTRACE", "NETRC", "DEBUG", "NEXT_TELEMETRY_DISABLED", "VERCEL",
+        "VERCEL_ENV", "VERCEL_URL", "WSL_DISTRO_NAME", "GIT_CONFIG_GLOBAL",
+        "GIT_CONFIG_SYSTEM", "CUDA_VISIBLE_DEVICES",
+    })
+
+    def is_valid_env_name(name):
+        return isinstance(name, str) and bool(_ENV_RE.match(name))
+
+    def _norm_fp(text):
+        return _hl.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()[:12]
+
+    def make_fact(var, boundary, role, file, line, snippet, required=None, default=None, service=None, is_override=False, source_rule=""):
+        if not is_valid_env_name(var):
+            raise ValueError("invalid var")
+        if not (isinstance(boundary, str) and boundary.strip()):
+            raise ValueError("invalid boundary")
+        if not (isinstance(role, str) and role in _ROLES):
+            raise ValueError("invalid role")
+        if not (isinstance(file, str) and file.strip()):
+            raise ValueError("invalid file")
+        if not (isinstance(line, int) and not isinstance(line, bool) and line >= 1):
+            raise ValueError("invalid line")
+        if not isinstance(snippet, str):
+            raise ValueError("invalid snippet")
+        return {
+            "var": var, "boundary": boundary.strip(), "role": role,
+            "file": file.strip(), "line": line, "snippet": snippet,
+            "fingerprint": _norm_fp(snippet), "required": required,
+            "default": default, "service": service, "is_override": is_override,
+            "source_rule": source_rule,
+        }
+
+    def make_undecided(kind, boundary, file, line, snippet, reason=""):
+        if not (isinstance(kind, str) and kind.strip()):
+            raise ValueError("invalid kind")
+        if not (isinstance(boundary, str) and boundary.strip()):
+            raise ValueError("invalid boundary")
+        if not (isinstance(file, str) and file.strip()):
+            raise ValueError("invalid file")
+        if not (isinstance(line, int) and not isinstance(line, bool) and line >= 1):
+            raise ValueError("invalid line")
+        if not isinstance(snippet, str) or not isinstance(reason, str):
+            raise ValueError("invalid snippet/reason")
+        return {
+            "kind": kind.strip(), "boundary": boundary.strip(), "file": file.strip(),
+            "line": line, "snippet": snippet, "fingerprint": _norm_fp(snippet),
+            "reason": reason,
+        }
+
+    def _validate_extra_external(extra_external):
+        if extra_external is not None and not (isinstance(extra_external, list) and all(isinstance(x, str) for x in extra_external)):
+            raise ValueError("extra_external must be None or list[str]")
+
+    def is_builtin_var(name, extra_external=None):
+        if not isinstance(name, str):
+            raise ValueError("name must be str")
+        _validate_extra_external(extra_external)
+        return name in _BUILTIN_EXACT or name.startswith(_BUILTIN_PREFIXES) or (extra_external is not None and name in extra_external)
+
+
+def _ast_to_desc(node, text):
+    if isinstance(node, ast.Constant):
+        if node.value is Ellipsis:
+            return {"kind": "ellipsis"}
+        return {"kind": "const", "value": node.value}
+    if isinstance(node, ast.Name):
+        return {"kind": "name", "id": node.id}
+    if isinstance(node, ast.Attribute):
+        return {"kind": "attr", "value": _ast_to_desc(node.value, text), "attr": node.attr}
+    if isinstance(node, ast.Call):
+        lines = text.splitlines()
+        ln = getattr(node, "lineno", 0)
+        snip = lines[ln - 1].strip() if 1 <= ln <= len(lines) else ""
+        return {
+            "kind": "call",
+            "func": _ast_to_desc(node.func, text),
+            "args": [_ast_to_desc(a, text) for a in node.args],
+            "kwargs": {kw.arg: _ast_to_desc(kw.value, text) for kw in node.keywords if kw.arg},
+            "lineno": ln,
+            "snippet": snip,
+        }
+    return {"kind": "other"}
+
+
+def _ast_to_stmt(node, text):
+    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+        return {
+            "kind": "annassign",
+            "target": _ast_to_desc(node.target, text),
+            "annotation": ast.unparse(node.annotation),
+            "value": None if node.value is None else _ast_to_desc(node.value, text),
+            "lineno": node.lineno,
+        }
+    if isinstance(node, ast.Assign):
+        return {
+            "kind": "assign",
+            "targets": [_ast_to_desc(t, text) for t in node.targets],
+            "value": _ast_to_desc(node.value, text),
+            "lineno": node.lineno,
+        }
+    if isinstance(node, ast.ClassDef):
+        return {
+            "kind": "class",
+            "name": node.name,
+            "bases": [ast.unparse(b) for b in node.bases],
+            "lineno": node.lineno,
+            "body": [_ast_to_stmt(s, text) for s in node.body if isinstance(s, (ast.AnnAssign, ast.Assign, ast.ClassDef))],
+        }
+    return {"kind": "other"}
+
+
+def _ast_extract_all(tree, text):
+    calls, subs, classes = [], [], []
+    lines = text.splitlines()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            calls.append(_ast_to_desc(node, text))
+        elif isinstance(node, ast.Subscript):
+            ln = getattr(node, "lineno", 0)
+            snip = lines[ln - 1].strip() if 1 <= ln <= len(lines) else ""
+            subs.append({
+                "kind": "subscript",
+                "value": _ast_to_desc(node.value, text),
+                "slice": _ast_to_desc(node.slice, text),
+                "ctx": "store" if isinstance(node.ctx, (ast.Store, ast.Del)) else "load",
+                "lineno": ln,
+                "snippet": snip,
+            })
+        elif isinstance(node, ast.ClassDef):
+            classes.append(_ast_to_stmt(node, text))
+    return calls, subs, classes

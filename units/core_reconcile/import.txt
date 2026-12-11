@@ -1,0 +1,59 @@
+try:
+    from model import (
+        is_nonempty_str,
+        is_dict_list,
+        norm_fingerprint,
+        make_verdict,
+    )
+except ModuleNotFoundError:
+    import hashlib as _hl
+    import re as _re
+
+    _ENV_RE = _re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+    _VERDICTS = frozenset({
+        "aligned", "missing_declaration", "unused_declaration",
+        "default_conflict", "boundary_mismatch", "undecided",
+    })
+
+    def is_nonempty_str(value):
+        return isinstance(value, str) and bool(value.strip())
+
+    def is_dict_list(value):
+        return isinstance(value, list) and all(isinstance(x, dict) for x in value)
+
+    def norm_fingerprint(text):
+        if not isinstance(text, str):
+            raise ValueError("text must be str")
+        return _hl.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()[:12]
+
+    def make_verdict(var, boundary, verdict, evidence, rule_id, detail="", required=None, decision=None):
+        if not (isinstance(var, str) and bool(_ENV_RE.match(var))):
+            raise ValueError("invalid var")
+        if not is_nonempty_str(boundary):
+            raise ValueError("invalid boundary")
+        if not is_nonempty_str(rule_id):
+            raise ValueError("invalid rule_id")
+        if not (isinstance(verdict, str) and verdict in _VERDICTS):
+            raise ValueError("invalid verdict")
+        if not isinstance(detail, str):
+            raise ValueError("invalid detail")
+        if required is not None and not isinstance(required, bool):
+            raise ValueError("invalid required")
+        if not is_dict_list(evidence):
+            raise ValueError("invalid evidence")
+        if decision is not None and not isinstance(decision, dict):
+            raise ValueError("invalid decision")
+        if verdict != "aligned" and len(evidence) == 0:
+            raise ValueError("non-aligned verdict needs evidence")
+        b = boundary.strip()
+        return {
+            "finding_id": f"{b}::{var}",
+            "var": var,
+            "boundary": b,
+            "verdict": verdict,
+            "evidence": list(evidence),
+            "rule_id": rule_id.strip(),
+            "detail": detail,
+            "required": required,
+            "decision": decision,
+        }

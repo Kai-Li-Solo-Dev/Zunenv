@@ -1,0 +1,179 @@
+{
+ "函式": "_summarize",
+ "題": [
+  {
+   "名字": "empty verdicts",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    []
+   ],
+   "預期": {
+    "aligned": 0,
+    "drift": 0,
+    "undecided": 0,
+    "decided": 0,
+    "stale_decisions": 0
+   }
+  },
+  {
+   "名字": "single aligned verdict",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "aligned"
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 1,
+    "drift": 0,
+    "undecided": 0,
+    "decided": 0,
+    "stale_decisions": 0
+   }
+  },
+  {
+   "名字": "single drift verdict",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "drift"
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 0,
+    "drift": 1,
+    "undecided": 0,
+    "decided": 0,
+    "stale_decisions": 0
+   }
+  },
+  {
+   "名字": "single undecided verdict",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "undecided"
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 0,
+    "drift": 0,
+    "undecided": 1,
+    "decided": 0,
+    "stale_decisions": 0
+   }
+  },
+  {
+   "名字": "drift with non-stale decision",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "drift",
+      "decision": {
+       "stale": false
+      }
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 0,
+    "drift": 1,
+    "undecided": 0,
+    "decided": 1,
+    "stale_decisions": 0
+   }
+  },
+  {
+   "名字": "drift with stale decision",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "drift",
+      "decision": {
+       "stale": true
+      }
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 0,
+    "drift": 1,
+    "undecided": 0,
+    "decided": 1,
+    "stale_decisions": 1
+   }
+  },
+  {
+   "名字": "mixed verdicts with decisions",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "aligned"
+     },
+     {
+      "verdict": "drift",
+      "decision": {
+       "stale": true
+      }
+     },
+     {
+      "verdict": "undecided"
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 1,
+    "drift": 1,
+    "undecided": 1,
+    "decided": 1,
+    "stale_decisions": 1
+   }
+  },
+  {
+   "名字": "aligned with stale decision",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "aligned",
+      "decision": {
+       "stale": true
+      }
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 1,
+    "drift": 0,
+    "undecided": 0,
+    "decided": 1,
+    "stale_decisions": 1
+   }
+  }
+ ]
+}
