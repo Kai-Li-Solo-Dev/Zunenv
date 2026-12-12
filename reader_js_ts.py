@@ -634,6 +634,9 @@ def scan_js_line(rel_path, line_no, stripped, base_boundary, extra_external):
     facts = extract_dot_and_bracket_facts(rel_path, line_no, stripped, base_boundary, extra_external)
     facts.extend(extract_destructuring_facts(rel_path, line_no, stripped, base_boundary, extra_external))
     undecided = extract_dynamic_bracket_undecided(rel_path, line_no, stripped, base_boundary)
+    code_part = stripped.split("//", 1)[0]
+    if (not facts, not undecided, bool(re.search(r"(?<!\.\.\.)\b(?:process\.env|import\.meta\.env)\b", code_part))) == (True, True, True):
+        undecided.append(make_undecided("indirect_js_env", base_boundary, rel_path, line_no, stripped, reason="indirect or aliased env object reference"))
     return (facts, undecided)
 
 

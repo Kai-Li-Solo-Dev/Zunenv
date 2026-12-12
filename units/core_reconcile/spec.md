@@ -61,6 +61,8 @@ Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python s
     - Return `0` iff:
       - `coverage.get("unreadable_count", 0) == 0`, AND
       - `coverage.get("undecided_count", 0) == 0`, AND
+      - `coverage.get("unsupported_count", 0) == 0`, AND
+      - `coverage.get("partial_parse_count", 0) == 0`, AND
       - every verdict `v` either has `v.get("verdict") == "aligned"` OR has an active human decision (`isinstance(v.get("decision"), dict) and v["decision"].get("state") == "active"`).
    - Otherwise return `1`.
 

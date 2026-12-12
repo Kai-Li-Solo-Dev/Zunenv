@@ -26,9 +26,10 @@ Pure JS/TS reader for `zunenv` (zero I/O, zero LLM, Python stdlib `re` + `model`
      - Otherwise → `required=None, default=None` (honest `presence_unknown`).
    - Emit `make_fact(var, boundary, role, rel_path, line_no, stripped, required=required, default=default, source_rule=src_expr)`.
 
-4. **Destructuring & dynamic bracket detection**:
+4. **Destructuring, dynamic bracket, & indirect env detection**:
    - Match `(?:const|let|var)\s*\{([^}]+)\}\s*=\s*(process\.env|import\.meta\.env)\b`: for each comma-separated entry (skipping rest `...`), extract key before `:`/`=`/whitespace; if `is_valid_env_name(key)`, emit `make_fact(key, boundary, "read", rel_path, line_no, stripped, required=(False if "=" in entry else None), source_rule=f"{src_expr}_destruct")`.
    - Match `(?:process\.env|import\.meta\.env)\[\s*([^'"\]\s][^\]]*)\]`: emit `make_undecided("dynamic_process_env", base_boundary, rel_path, line_no, stripped, reason="non-literal env bracket access")`.
+   - Fail-closed indirect reference fallback: if a non-comment line produced neither `facts` nor `undecided`, strip any inline `//` comment (`stripped.split("//", 1)[0]`) and check `re.search(r"(?<!\.\.\.)\b(?:process\.env|import\.meta\.env)\b", code_part)` (excluding `...process.env` object spread); if matched (e.g. `const env = process.env;`), emit `make_undecided("indirect_js_env", base_boundary, rel_path, line_no, stripped, reason="indirect or aliased env object reference")`.
 
 ## Scope & Boundaries
 - Pure logic only: no disk I/O, no subprocess, no network calls.

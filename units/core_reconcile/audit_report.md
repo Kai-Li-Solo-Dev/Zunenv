@@ -1,77 +1,74 @@
-[PASS] kp-audit core_reconcile (9.7s)
+[PASS] kp-audit core_reconcile (5.9s)
 
 ## Audit Report for `core_reconcile`
 
 ### 0. Spec Self-Contradictions & Precision Traps
 
-**No internal contradictions found.** The spec is internally consistent. However, there is a **precision trap** in `verdict_fingerprint`: the spec says "Raise `ValueError` if `finding_id` is not a non-empty `str` (after `.strip()`)" but the design.md implementation uses `is_nonempty_str(finding_id)` which checks for non-empty string but does NOT explicitly mention `.strip()` behavior. The test cases include whitespace-only strings (`"   "`) as invalid, which implies stripping is expected. This is consistent between spec and design, so no flag needed.
+**No internal contradictions found.** The spec is consistent across all requirements. No float-precision traps exist. Boundary rules are clearly defined. The `## 0. Usage` section in structure_map.md does not introduce conflicting requirements.
 
-**No undefined tie-breaking or boundary rules found.** All boundary conditions are explicitly defined.
+**No `[HUMAN_DECISION]` items needed.**
 
 ---
 
 ### 1. Field / Naming / Spec Drift
 
-**No drift found.** The design.md faithfully implements all spec requirements. Function names, parameter names, and return structures match exactly.
+- **Consistent**: `verdict_fingerprint`, `apply_decisions`, `reconcile`, `compute_exit_code`, `diff_inventories` all match between spec.md and design.md.
+- **Consistent**: All helper function names (`_attach_decision`, `_case_both`, `_case_reads_only`, etc.) are documented in design.md and referenced in test cases.
+- **No drift detected.**
 
 ---
 
 ### 2. Redundancy or Over-Engineering
 
-**No significant redundancy.** The helper functions (`_validate_reconcile_lists`, `_validate_reconcile_opts`, `_validate_reconcile_inputs`) are appropriately factored for clarity. The separation of `_case_both`, `_case_reads_only`, `_case_decls_only` is clean and necessary.
+- **No redundancy.** Each function serves a distinct purpose in the reconciliation pipeline.
+- The decomposition into small helper functions (`_validate_reconcile_lists`, `_validate_reconcile_opts`, `_validate_reconcile_inputs`) is appropriate for testability and clarity.
 
 ---
 
 ### 3. Business Logic / Mutual-Exclusion Bugs
 
-**No bugs found.** Key logic paths verified:
-- `_case_both`: default conflict detection correctly handles override vs non-override declarations
-- `_case_reads_only`: correct `required` computation from set of read requirements
-- `_case_decls_only`: correct precedence (shadowed > blind spot > unused)
-- `_build_runtime_mismatches`: correct deduplication logic
-- `_public_secret_mismatches`: correct deduplication via `seen` set
-- `reconcile`: correct `done` set construction to avoid double-processing
+- **Loop termination**: All loops are bounded by finite input lists. No infinite loop risk.
+- **Cross-function reuse**: `_case_decls_only` correctly calls `make_verdict` once at the end. `_reconcile_one` correctly delegates to `_case_both`, `_case_reads_only`, or `_case_decls_only`.
+- **Rounding rules**: No rounding involved.
+- **No mutual-exclusion bugs detected.**
 
 ---
 
 ### 4. Missing Critical Edge-Case Tests
 
-**No missing critical edge-case tests detected.** All validation rules, boundary values, and error branches have corresponding test cases:
-
-| Function | Test Cases | Coverage |
+| Rule / Branch | Test Coverage | Status |
 |---|---|---|
-| `verdict_fingerprint` | 5 cases | Empty, whitespace, non-list, non-dict in list, valid |
-| `apply_decisions` | 5 cases | No decisions, stale, invalid inputs, duplicates |
-| `_attach_decision` | 3 cases | Active, stale, with target_boundary |
-| `_case_both` | 9 cases | Default conflict, aligned, override handling, decl-vs-decl conflict |
-| `_case_reads_only` | 6 cases | required true/false/null, multiple reads sorted, os_builtin, cli mode |
-| `_case_decls_only` | 6 cases | Shadowed, blind spot, unused, precedence, os_builtin, third_party |
-| `_build_runtime_mismatches` | 5 cases | Basic mismatch, no mismatch, multiple vars, empty facts, empty boundaries |
-| `_public_secret_mismatches` | 5 cases | Match, no match, duplicates, non-public, empty |
-| `_cross_boundary_mismatches` | 5 cases | None rules, build/runtime, public/secret, both, empty |
-| `_has_repo_blind_spot` | 7 cases | Empty, each type truthy, all empty lists, all None, mixed |
-| `_target_boundaries` | 8 cases | Provided, union, empty, with None, empty list, undecideds only, dedup, override |
-| `_validate_reconcile_lists` | 6 cases | Valid, invalid each param |
-| `_validate_reconcile_opts` | 6 cases | Valid, invalid each param |
-| `_validate_reconcile_inputs` | 6 cases | Valid, invalid each param |
-| `_reconcile_one` | 7 cases | Both, conflict, reads only, decls only, shadowed, blind spot, no reads/decls |
-| `reconcile` | 22 cases | All validation errors, all verdict types, sorting, decisions, boundary filtering |
-| `compute_exit_code` | 14 cases | Invalid inputs, aligned, non-aligned, active/stale decisions, unreadable, undecided |
-| `diff_inventories` | 10 cases | Invalid inputs, mixed, empty, added only, removed only, sorting, duplicates, empty boundary |
+| `verdict_fingerprint` empty finding_id | `cases_verdict_fingerprint.json` covers empty, whitespace, non-list evidence, non-dict in list | ✅ |
+| `apply_decisions` duplicate finding_id last wins | `cases_apply_decisions.json` covers this | ✅ |
+| `_case_both` default conflict with override | `cases__case_both.json` covers override-only decls, non-override selection | ✅ |
+| `_case_both` decl_vs_decl conflict | `cases__case_both.json` covers this | ✅ |
+| `_case_reads_only` mode="cli" optional allowed | `cases__case_reads_only.json` covers this | ✅ |
+| `_case_decls_only` shadowed takes precedence over blind spot | `cases__case_decls_only.json` covers this | ✅ |
+| `_case_decls_only` os_builtin and third_party_service | `cases__case_decls_only.json` covers both | ✅ |
+| `_build_runtime_mismatches` empty build_boundaries | `cases__build_runtime_mismatches.json` covers this | ✅ |
+| `_public_secret_mismatches` duplicate facts same var/boundary | `cases__public_secret_mismatches.json` covers this | ✅ |
+| `reconcile` only write fact produces empty list | `cases_reconcile.json` covers this | ✅ |
+| `reconcile` reconcile_boundaries empty list | `cases_reconcile.json` covers this | ✅ |
+| `compute_exit_code` decision is dict but state not active | `cases_compute_exit_code.json` covers "pending" state | ✅ |
+| `compute_exit_code` decision is not dict (string) | `cases_compute_exit_code.json` covers this | ✅ |
+| `diff_inventories` duplicate var in list | `cases_diff_inventories.json` covers this | ✅ |
+| `diff_inventories` boundary empty list | `cases_diff_inventories.json` covers this | ✅ |
+
+**No missing critical edge-case tests detected.**
 
 ---
 
 ### 5. Requirement-by-Requirement Audit
 
-- **REQ-1**: PASS - `verdict_fingerprint` implemented with all validation, fingerprint collection, sorting, and `norm_fingerprint` delegation. Tested with 5 cases covering all error paths and valid usage.
+**REQ-1**: PASS - `verdict_fingerprint` is fully implemented in design.md with validation, evidence fingerprint collection, and fallback to `norm_fingerprint(finding_id.strip())`. Test cases cover empty/whitespace finding_id, non-list evidence, and non-dict in evidence list.
 
-- **REQ-2**: PASS - `apply_decisions` implemented with `_attach_decision` helper. Correctly indexes by `finding_id` (last entry wins), computes fingerprint, attaches `decision` metadata without mutating `verdict`. Tested with 5 cases.
+**REQ-2**: PASS - `apply_decisions` is fully implemented with `_attach_decision` helper. Indexing by `finding_id` with last-wins, fingerprint staleness check, and `"decision": None` for unmatched verdicts. Test cases cover no decisions, stale decision, invalid inputs, and duplicate finding_id.
 
-- **REQ-3**: PASS - `reconcile` implemented with all sub-functions. Validates all inputs, determines target boundaries, computes repo blind spot, handles cross-boundary mismatches, processes per-boundary reconciliation via `_reconcile_one`, sorts deterministically, applies decisions. All 22 test cases cover every branch.
+**REQ-3**: PASS - `reconcile` is fully implemented with all sub-functions (`_validate_reconcile_inputs`, `_has_repo_blind_spot`, `_target_boundaries`, `_case_both`, `_case_reads_only`, `_case_decls_only`, `_reconcile_one`, `_build_runtime_mismatches`, `_public_secret_mismatches`, `_cross_boundary_mismatches`). All validation rules, boundary conditions, blind-spot degradation, and decision overlay are covered. Test cases cover all branches including edge cases (empty reconcile_boundaries, only write facts, mixed required values).
 
-- **REQ-4**: PASS - `compute_exit_code` implemented with correct logic: returns 0 only when no unreadable, no undecided, and every non-aligned verdict has active decision. Tested with 14 cases covering all conditions.
+**REQ-4**: PASS - `compute_exit_code` is fully implemented with coverage checks (unreadable_count, undecided_count, unsupported_count, partial_parse_count) and verdict checks (aligned or active decision). Test cases cover all branches including non-dict decision, stale decision, and various coverage counts.
 
-- **REQ-5**: PASS - `diff_inventories` implemented with validation of both maps, set-based comparison, sorted output. Tested with 10 cases covering all edge cases including duplicates and empty boundaries.
+**REQ-5**: PASS - `diff_inventories` is fully implemented with validation of dict structure, conversion to (boundary, var) pairs, and sorted output. Test cases cover added, removed, unchanged, empty maps, duplicate vars, and boundary empty list.
 
 ---
 

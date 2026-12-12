@@ -171,12 +171,48 @@ def _ast_to_stmt(node, lines):
 
 
 def _ast_extract_all(tree, text):
-    aliases = _collect_os_aliases(tree)
+    aliases = dict(_collect_os_aliases(tree))
     calls, subs, classes = [], [], []
     lines = text.splitlines()
     for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            rhs = _desc_dotted(_ast_to_desc(node.value, lines, aliases))
+            if rhs in ("os.environ", "os.getenv", "os"):
+                for t in node.targets:
+                    if isinstance(t, ast.Name):
+                        aliases[t.id] = rhs
+        elif isinstance(node, ast.AnnAssign) and node.value is not None and isinstance(node.target, ast.Name):
+            rhs = _desc_dotted(_ast_to_desc(node.value, lines, aliases))
+            if rhs in ("os.environ", "os.getenv", "os"):
+                aliases[node.target.id] = rhs
+    for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            calls.append(_ast_to_desc(node, lines, aliases))
+            desc = _ast_to_desc(node, lines, aliases)
+            calls.append(desc)
+            fn_name = _desc_dotted(desc.get("func", {}))
+            args = desc.get("args", [])
+            if fn_name == "getattr" and args and _desc_dotted(args[0]) in ("os", "os.environ"):
+                attr = args[1].get("value") if len(args) >= 2 and args[1].get("kind") == "const" and isinstance(args[1].get("value"), str) else None
+                if attr is None or "env" in attr.lower():
+                    calls.append({
+                        "kind": "call",
+                        "func": _expand_dotted("os.environ.getattr"),
+                        "args": [],
+                        "kwargs": {},
+                        "lineno": desc.get("lineno", 0),
+                        "snippet": desc.get("snippet", ""),
+                    })
+            elif not fn_name.startswith("os.environ"):
+                for arg in args:
+                    if _desc_dotted(arg) == "os.environ":
+                        calls.append({
+                            "kind": "call",
+                            "func": _expand_dotted("os.environ.indirect"),
+                            "args": [],
+                            "kwargs": {},
+                            "lineno": desc.get("lineno", 0),
+                            "snippet": desc.get("snippet", ""),
+                        })
         elif isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], (ast.In, ast.NotIn)):
             comp_desc = _ast_to_desc(node.comparators[0], lines, aliases)
             if _desc_dotted(comp_desc) == "os.environ":
@@ -209,7 +245,7 @@ def _ast_extract_all(tree, text):
 def _unresolved_env_call(name, base_boundary, rel_path, line, snippet):
     low = name.lower()
     last = name.split(".")[-1]
-    if not last.startswith("_") and ("getenv" in low or "environ" in low) and line >= 1:
+    if not last.startswith("_") and bool(re.search(r"getenv|\benviron\b", low)) and line >= 1:
         return {"facts": [], "undecided": [make_undecided(f"unresolved_{name}", base_boundary, rel_path, line, snippet, reason="unrecognized env lookup")]}
     return {"facts": [], "undecided": []}
 

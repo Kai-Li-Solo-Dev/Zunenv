@@ -498,7 +498,17 @@
    ],
    "預期": [
     [],
-    []
+    [
+     {
+      "kind": "indirect_js_env",
+      "boundary": "app_runtime",
+      "file": "a.js",
+      "line": 1,
+      "snippet": "const { ...rest } = process.env;",
+      "fingerprint": "c9a9e1040224",
+      "reason": "indirect or aliased env object reference"
+     }
+    ]
    ]
   },
   {
@@ -633,6 +643,50 @@
       "reason": "non-literal env bracket access"
      }
     ]
+   ]
+  },
+  {
+   "名字": "indirect_js_env_alias_undecided",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    "a.js",
+    1,
+    "const env = process.env;",
+    "app_runtime",
+    null
+   ],
+   "預期": [
+    [],
+    [
+     {
+      "kind": "indirect_js_env",
+      "boundary": "app_runtime",
+      "file": "a.js",
+      "line": 1,
+      "snippet": "const env = process.env;",
+      "fingerprint": "c6583b74fa88",
+      "reason": "indirect or aliased env object reference"
+     }
+    ]
+   ]
+  },
+  {
+   "名字": "spread_process_env_ignored",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    "a.js",
+    1,
+    "const env = { ...process.env, FOO: \"1\" };",
+    "app_runtime",
+    null
+   ],
+   "預期": [
+    [],
+    []
    ]
   }
  ]
