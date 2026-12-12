@@ -87,7 +87,7 @@
      {
       "verdict": "drift",
       "decision": {
-       "stale": false
+       "state": "active"
       }
      }
     ]
@@ -110,7 +110,7 @@
      {
       "verdict": "drift",
       "decision": {
-       "stale": true
+       "state": "stale"
       }
      }
     ]
@@ -136,7 +136,7 @@
      {
       "verdict": "drift",
       "decision": {
-       "stale": true
+       "state": "stale"
       }
      },
      {
@@ -162,7 +162,7 @@
      {
       "verdict": "aligned",
       "decision": {
-       "stale": true
+       "state": "stale"
       }
      }
     ]

@@ -116,6 +116,24 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(rep4["baseline_diff"]["added"], [])
         self.assertEqual(rep4["baseline_diff"]["removed"], [])
 
+    def test_stale_decision_is_counted(self):
+        self._write("app.py", "import os\nx = os.environ['ONLY_READ']\n")
+        res = cli.run_cli(["decide", self.tmp, "app_runtime::ONLY_READ",
+                           "--status", "accepted", "--reason", "injected"])
+        self.assertEqual(res["exit_code"], 0)
+        rep = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep["exit_code"], 0)
+        self.assertEqual(rep["summary"]["decided"], 1)
+        self.assertEqual(rep["summary"]["stale_decisions"], 0)
+
+        # Changing the evidence invalidates the decision.
+        self._write("app.py", "import os\nx = os.environ['ONLY_READ']  # moved\n")
+        rep2 = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep2["exit_code"], 1)
+        self.assertEqual(rep2["summary"]["decided"], 1)
+        self.assertEqual(rep2["summary"]["stale_decisions"], 1)
+        self.assertEqual(rep2["stale_decisions"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

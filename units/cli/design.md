@@ -87,8 +87,8 @@ Top-level CLI orchestration for `zunenv`. Parses argv, walks the repo, dispatche
 ### _summarize
 - 拿到：`verdicts: list[dict]`
 - 交出：`dict` — 固定 5 個 key：`aligned`、`drift`、`undecided`、`decided`、`stale_decisions`（皆為 int）
-- 要做的事：初始化 `counts = {"aligned": 0, "drift": 0, "undecided": 0, "decided": 0, "stale_decisions": 0}`；`for v in verdicts` 迴圈：令 `vd = v.get("verdict")`；若 `vd == "aligned"` 則 `counts["aligned"] += 1`；否則若 `vd == "undecided"` 則 `counts["undecided"] += 1`；否則 `counts["drift"] += 1`；令 `d = v.get("decision")`；若 `d` 為 truthy 則 `counts["decided"] += 1`，且若 `d.get("stale")` 為 truthy 則 `counts["stale_decisions"] += 1`；回傳 `counts`。
-- 例子：`_summarize([])` → `{"aligned": 0, "drift": 0, "undecided": 0, "decided": 0, "stale_decisions": 0}`；`_summarize([{"verdict": "aligned"}, {"verdict": "drift", "decision": {"stale": True}}])` → `{"aligned": 1, "drift": 1, "undecided": 0, "decided": 1, "stale_decisions": 1}`。
+- 要做的事：初始化 `counts = {"aligned": 0, "drift": 0, "undecided": 0, "decided": 0, "stale_decisions": 0}`；`for v in verdicts` 迴圈：令 `vd = v.get("verdict")`；若 `vd == "aligned"` 則 `counts["aligned"] += 1`；否則若 `vd == "undecided"` 則 `counts["undecided"] += 1`；否則 `counts["drift"] += 1`；令 `d = v.get("decision")`；若 `d` 為 truthy 則 `counts["decided"] += 1`，且若 `d.get("state") == "stale"` 則 `counts["stale_decisions"] += 1`；回傳 `counts`。
+- 例子：`_summarize([])` → `{"aligned": 0, "drift": 0, "undecided": 0, "decided": 0, "stale_decisions": 0}`；`_summarize([{"verdict": "aligned"}, {"verdict": "drift", "decision": {"state": "stale"}}])` → `{"aligned": 1, "drift": 1, "undecided": 0, "decided": 1, "stale_decisions": 1}`。
 
 ### analyze_repo
 - 拿到：`repo_path: str`
