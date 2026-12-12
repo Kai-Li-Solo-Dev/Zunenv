@@ -336,6 +336,61 @@
     "required": null,
     "decision": null
    }
+  },
+  {
+   "名字": "decl_vs_decl_default_conflict",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "APP_MODE",
+    "app_runtime",
+    [
+     {
+      "file": "app.py",
+      "line": 1,
+      "default": null
+     }
+    ],
+    [
+     {
+      "file": ".env",
+      "line": 1,
+      "default": "dev",
+      "is_override": false
+     },
+     {
+      "file": "Dockerfile",
+      "line": 2,
+      "default": "prod",
+      "is_override": false
+     }
+    ]
+   ],
+   "預期": {
+    "finding_id": "app_runtime::APP_MODE",
+    "var": "APP_MODE",
+    "boundary": "app_runtime",
+    "verdict": "default_conflict",
+    "evidence": [
+     {
+      "file": ".env",
+      "line": 1,
+      "default": "dev",
+      "is_override": false
+     },
+     {
+      "file": "Dockerfile",
+      "line": 2,
+      "default": "prod",
+      "is_override": false
+     }
+    ],
+    "rule_id": "core.default_conflict",
+    "detail": "",
+    "required": null,
+    "decision": null
+   }
   }
  ]
 }

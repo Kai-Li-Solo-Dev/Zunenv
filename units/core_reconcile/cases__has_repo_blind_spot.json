@@ -20,7 +20,7 @@
     {
      "unsupported": [
       {
-       "file": "x"
+       "path": "x"
       }
      ]
     }
@@ -52,7 +52,7 @@
     {
      "unreadable": [
       {
-       "file": "z"
+       "path": "z"
       }
      ]
     }

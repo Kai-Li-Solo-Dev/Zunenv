@@ -259,6 +259,51 @@
     "undecided": [],
     "partial_parse": []
    }
+  },
+  {
+   "名字": "ci_job_env_block",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    ".github/workflows/ci.yml",
+    "jobs:\n  t:\n    env:\n      CI_ONLY: 1\n",
+    null
+   ],
+   "預期": {
+    "facts": [
+     {
+      "var": "CI_ONLY",
+      "boundary": "ci",
+      "role": "declare",
+      "file": ".github/workflows/ci.yml",
+      "line": 4,
+      "snippet": "CI_ONLY: 1",
+      "fingerprint": "b88582be81b1",
+      "required": null,
+      "default": null,
+      "service": null,
+      "is_override": false,
+      "source_rule": "ci_env"
+     },
+     {
+      "var": "CI_ONLY",
+      "boundary": "ci",
+      "role": "read",
+      "file": ".github/workflows/ci.yml",
+      "line": 4,
+      "snippet": "CI_ONLY: 1",
+      "fingerprint": "b88582be81b1",
+      "required": false,
+      "default": null,
+      "service": null,
+      "is_override": false,
+      "source_rule": "ci_env"
+     }
+    ],
+    "undecided": [],
+    "partial_parse": []
+   }
   }
  ]
 }

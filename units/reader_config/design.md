@@ -1,5 +1,7 @@
 # reader_config Design
 
+> All external symbols (`is_nonempty_str`, `make_fact`, `make_undecided`, `split_inline_comment`, `extract_substitution_vars` from `model`; `is_builtin_var`, `is_frontend_var`, `is_override_config_path`, `is_test_path`, `classify_compose_service`, `_validate_extra_external` from `rules_default`; and internal text helpers `_dockerfile_run_reads`, `_ci_env_entries`) are imported and provided in `import.txt`.
+
 ## Shared helpers
 
 ### _validate_reader_args
@@ -205,18 +207,19 @@
 - 拿到：`rel_path: str`, `text: str`, `extra_external: list[str] | None = None`
 - 交出：`dict` with keys `facts` (list[dict]), `undecided` (list), `partial_parse` (list) (Fact keys: `var`, `boundary`, `role`, `file`, `line`, `snippet`, `fingerprint`, `required`, `default`, `service`, `is_override`, `source_rule`; Undecided keys: `kind`, `boundary`, `file`, `line`, `snippet`, `fingerprint`, `reason`.)
 - 要做的事：
-  - call _validate_reader_args(rel_path, text, extra_external)
-  - pat = re.compile(r"^(ENV|ARG)\s+([A-Z][A-Z0-9_]*)(?:[=\s]+(.*))?$")
-  - facts = []
-  - for idx, line in enumerate(text.split("\n"), 1):
-    - stripped = line.strip()
-    - m = pat.match(stripped)
-    - if m:
-      - kw, var = m.group(1), m.group(2)
-      - val = _strip_quotes((m.group(3) or "").strip())
-      - default = None if any((not val, "$" in val)) else val
-      - facts.append(make_fact(var, _dockerfile_boundary(var, kw, extra_external), "declare", rel_path, idx, stripped, default=default, source_rule=f"dockerfile_{kw}"))
-  - return {"facts": facts, "undecided": [], "partial_parse": []}
+  - call `_validate_reader_args(rel_path, text, extra_external)`
+  - `pat = re.compile(r"^(ENV|ARG)\s+([A-Z][A-Z0-9_]*)(?:[=\s]+(.*))?$")`
+  - `facts = []`
+  - for `idx, line` in `enumerate(text.split("\n"), 1)`:
+    - `stripped = line.strip()`; `m = pat.match(stripped)`
+    - if `m`:
+      - `kw, var = m.group(1), m.group(2)`
+      - `val = _strip_quotes((m.group(3) or "").strip())` (note: does NOT call `_env_value`; Dockerfile intentionally checks `"$" in val`)
+      - `default = None if any((not val, "$" in val)) else val`
+      - `facts.append(make_fact(var, _dockerfile_boundary(var, kw, extra_external), "declare", rel_path, idx, stripped, default=default, source_rule=f"dockerfile_{kw}"))`
+  - for `idx, var, stripped` in `_dockerfile_run_reads(text)` (extracts `$VAR`/`${VAR}` in non-ENV/ARG lines that were declared by an `ARG` in `text`):
+    - `facts.append(make_fact(var, _dockerfile_boundary(var, "ARG", extra_external), "read", rel_path, idx, stripped, required=False, source_rule="dockerfile_RUN"))`
+  - return `{"facts": facts, "undecided": [], "partial_parse": []}`
 - 例子：
   - `scan_dockerfile("Dockerfile", "ENV FOO=bar\n")` → fact with var "FOO", boundary "app_runtime", source_rule "dockerfile_ENV"
   - `scan_dockerfile("Dockerfile", "ARG BUILD_ARG=1\n")` → fact with boundary "container_build", source_rule "dockerfile_ARG"
@@ -244,17 +247,20 @@
 - 拿到：`rel_path: str`, `text: str`, `extra_external: list[str] | None = None`
 - 交出：`dict` with keys `facts` (list[dict]), `undecided` (list), `partial_parse` (list) (Fact keys: `var`, `boundary`, `role`, `file`, `line`, `snippet`, `fingerprint`, `required`, `default`, `service`, `is_override`, `source_rule`; Undecided keys: `kind`, `boundary`, `file`, `line`, `snippet`, `fingerprint`, `reason`.)
 - 要做的事：
-  - call _validate_reader_args(rel_path, text, extra_external)
-  - facts = []
-  - pat = re.compile(r"\$\{\{\s*(?:secrets|vars|env)\.([A-Z][A-Z0-9_]*)\s*\}\}")
-  - for idx, line in enumerate(text.split("\n"), 1):
-    - stripped = line.strip()
-    - if not stripped: continue
-    - for m in pat.finditer(stripped):
-      - var = m.group(1)
-      - boundary = "os_builtin" if is_builtin_var(var, extra_external) else "ci"
-      - facts.append(make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci"))
-  - return {"facts": facts, "undecided": [], "partial_parse": []}
+  - call `_validate_reader_args(rel_path, text, extra_external)`
+  - `facts = []`
+  - `pat = re.compile(r"\$\{\{\s*(?:secrets|vars|env)\.([A-Z][A-Z0-9_]*)\s*\}\}")`
+  - for `idx, line` in `enumerate(text.split("\n"), 1)`:
+    - `stripped = line.strip()`
+    - for `m` in `pat.finditer(stripped)`:
+      - `var = m.group(1)`
+      - `boundary = "os_builtin" if is_builtin_var(var, extra_external) else "ci"`
+      - `facts.append(make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci"))`
+  - for `idx, var, stripped` in `_ci_env_entries(text)`:
+    - `boundary = "os_builtin" if is_builtin_var(var, extra_external) else "ci"`
+    - `facts.append(make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci_env"))`
+    - `facts.append(make_fact(var, boundary, "read", rel_path, idx, stripped, required=False, source_rule="ci_env"))`
+  - return `{"facts": facts, "undecided": [], "partial_parse": []}`
 - 例子：
   - `scan_ci(".github/workflows/ci.yml", "  token: ${{ secrets.GITHUB_TOKEN }}\n")` → fact with var "GITHUB_TOKEN", boundary "ci"
   - `scan_ci(".github/workflows/ci.yml", "  x: ${{ secrets.HOME }}\n")` → fact with boundary "os_builtin"

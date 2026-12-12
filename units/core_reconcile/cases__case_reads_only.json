@@ -146,6 +146,40 @@
     "required": true,
     "decision": null
    }
+  },
+  {
+   "名字": "os_builtin_reads_only_aligned",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "PATH",
+    "os_builtin",
+    [
+     {
+      "file": "app.py",
+      "line": 2,
+      "required": true
+     }
+    ]
+   ],
+   "預期": {
+    "finding_id": "os_builtin::PATH",
+    "var": "PATH",
+    "boundary": "os_builtin",
+    "verdict": "aligned",
+    "evidence": [
+     {
+      "file": "app.py",
+      "line": 2,
+      "required": true
+     }
+    ],
+    "rule_id": "core.os_builtin_implicit",
+    "detail": "",
+    "required": null,
+    "decision": null
+   }
   }
  ]
 }

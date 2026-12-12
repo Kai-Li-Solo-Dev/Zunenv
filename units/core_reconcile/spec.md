@@ -35,13 +35,15 @@ Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python s
    - Per-boundary reconciliation for each `(boundary, var)` not already emitted as `boundary_mismatch`:
      - Partition facts into `reads` (`role == "read"`), `decls` (`role in {"declare", "declare_commented"}`). (`role == "write"` alone does not trigger `missing_declaration`.)
      - Let `has_boundary_undecided = any(u.get("boundary") == boundary for u in undecideds)`.
-     - **Case 1 (`reads` and `decls` both non-empty)**:
-       - Check literal default conflict: collect non-`None` `"default"` strings from `reads` (`r_defs`) and from non-override `decls` (`is_override` is `False`, `d_defs`).
-       - If both `r_defs` and `d_defs` are non-empty and `r_defs.isdisjoint(d_defs)` → emit `"default_conflict"` (`rule_id="core.default_conflict"`) with evidence `[reads[0], non_override_decls[0]]`.
-       - Else → emit `"aligned"` (`rule_id="core.aligned"`) with evidence `[reads[0], decls[0]]`.
-     - **Case 2 (`reads` non-empty, `decls` empty)**:
-       - Compute `req`: `True` if any read has `required is True`; else `False` if all reads have `required is False`; else `None`.
-       - Emit `"missing_declaration"` (`rule_id="core.missing_declaration"`, `required=req`) with evidence `reads` (sorted by `(file, line)`).
+      - **Case 1 (`reads` and `decls` both non-empty)**:
+        - Check literal default conflict: collect non-`None` `"default"` strings from `reads` (`r_defs`) and from non-override `decls` (`is_override` is `False`, `d_defs`).
+        - If both `r_defs` and `d_defs` are non-empty and `r_defs.isdisjoint(d_defs)` → emit `"default_conflict"` (`rule_id="core.default_conflict"`) with evidence `[reads[0], non_override_decls[0]]`.
+        - Else if `len(d_defs) > 1` (conflicting literal defaults across multiple non-override declarations in the same boundary, e.g. `.env` vs `Dockerfile`) → emit `"default_conflict"` (`rule_id="core.default_conflict"`) with evidence `non_override_decls[:2]`.
+        - Else → emit `"aligned"` (`rule_id="core.aligned"`) with evidence `[reads[0], decls[0]]`.
+      - **Case 2 (`reads` non-empty, `decls` empty)**:
+        - If `boundary == "os_builtin"`: emit `"aligned"` (`rule_id="core.os_builtin_implicit"`) with evidence `reads` (sorted by `(file, line)`), since OS/toolchain built-in variables are implicitly provided by the environment.
+        - Otherwise compute `req`: `True` if any read has `required is True`; else `False` if all reads have `required is False`; else `None`.
+        - Emit `"missing_declaration"` (`rule_id="core.missing_declaration"`, `required=req`) with evidence `reads` (sorted by `(file, line)`).
      - **Case 3 (`decls` non-empty, `reads` empty)**:
        - If `has_boundary_undecided`: emit `"undecided"` (`rule_id="core.shadowed_by_undecided"`, detail noting dynamic/unresolved reader in boundary) with evidence `decls` + matching `undecideds`.
        - Else if `has_repo_blind_spot`: emit `"undecided"` (`rule_id="core.repo_blind_spot"`, detail noting unsupported/partial/unreadable files in coverage) with evidence `decls`.

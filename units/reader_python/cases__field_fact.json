@@ -398,7 +398,7 @@
    }
   },
   {
-   "名字": "Field alias undecided",
+   "名字": "Field alias direct",
    "reqs": [
     4
    ],
@@ -439,8 +439,8 @@
    "預期": {
     "facts": [
      {
-      "var": "PORT",
-      "boundary": "os_builtin",
+      "var": "PORT_X",
+      "boundary": "app_runtime",
       "role": "read",
       "file": "app.py",
       "line": 18,
@@ -453,21 +453,11 @@
       "source_rule": "pydantic_base_settings"
      }
     ],
-    "undecided": [
-     {
-      "kind": "pydantic_field_alias",
-      "boundary": "app_runtime",
-      "file": "app.py",
-      "line": 18,
-      "snippet": "port: int = Field(..., alias='PORT_X')",
-      "fingerprint": "48e3fcda1e96",
-      "reason": "field alias"
-     }
-    ]
+    "undecided": []
    }
   },
   {
-   "名字": "Field validation_alias undecided",
+   "名字": "Field validation_alias direct",
    "reqs": [
     4
    ],
@@ -508,8 +498,8 @@
    "預期": {
     "facts": [
      {
-      "var": "PORT",
-      "boundary": "os_builtin",
+      "var": "PORT_X",
+      "boundary": "app_runtime",
       "role": "read",
       "file": "app.py",
       "line": 19,
@@ -522,17 +512,7 @@
       "source_rule": "pydantic_base_settings"
      }
     ],
-    "undecided": [
-     {
-      "kind": "pydantic_field_alias",
-      "boundary": "app_runtime",
-      "file": "app.py",
-      "line": 19,
-      "snippet": "port: int = Field(..., validation_alias='PORT_X')",
-      "fingerprint": "e74d42f5dc4f",
-      "reason": "field alias"
-     }
-    ]
+    "undecided": []
    }
   },
   {
@@ -706,6 +686,61 @@
      }
     ],
     "undecided": []
+   }
+  },
+  {
+   "名字": "non-string alias emits undecided only",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    {
+     "kind": "annassign",
+     "target": {
+      "kind": "name",
+      "id": "tok"
+     },
+     "annotation": "str",
+     "value": {
+      "kind": "call",
+      "func": {
+       "kind": "name",
+       "id": "Field"
+      },
+      "args": [],
+      "kwargs": {
+       "validation_alias": {
+        "kind": "call",
+        "func": {
+         "kind": "name",
+         "id": "AliasChoices"
+        },
+        "args": [],
+        "kwargs": {}
+       }
+      }
+     },
+     "lineno": 15
+    },
+    "SVC_",
+    "tok: str = Field(validation_alias=AliasChoices(\"A\", \"B\"))",
+    "app.py",
+    "app_runtime",
+    null
+   ],
+   "預期": {
+    "facts": [],
+    "undecided": [
+     {
+      "kind": "pydantic_field_alias",
+      "boundary": "app_runtime",
+      "file": "app.py",
+      "line": 15,
+      "snippet": "tok: str = Field(validation_alias=AliasChoices(\"A\", \"B\"))",
+      "fingerprint": "4da74ed682f8",
+      "reason": "field alias"
+     }
+    ]
    }
   }
  ]

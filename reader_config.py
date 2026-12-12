@@ -546,6 +546,45 @@ except ModuleNotFoundError:
         }
 
 
+def _dockerfile_run_reads(text):
+    arg_vars = set(re.findall(r"(?m)^\s*ARG\s+([A-Z][A-Z0-9_]*)", text))
+    if not arg_vars:
+        return []
+    out = []
+    ref_pat = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\}?")
+    for idx, line in enumerate(text.split("\n"), 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if re.match(r"^(?:ENV|ARG)\s+", stripped):
+            continue
+        for var in ref_pat.findall(stripped):
+            if var in arg_vars:
+                out.append((idx, var, stripped))
+    return out
+
+
+def _ci_env_entries(text):
+    out = []
+    env_indent = None
+    kv_pat = re.compile(r"^([A-Z][A-Z0-9_]*)\s*:")
+    for idx, line in enumerate(text.split("\n"), 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if env_indent is not None and indent <= env_indent:
+            env_indent = None
+        if re.match(r"^(?:-\s+)?env\s*:\s*$", stripped):
+            env_indent = indent
+            continue
+        if env_indent is not None:
+            m = kv_pat.match(stripped)
+            if m:
+                out.append((idx, m.group(1), stripped))
+    return out
+
+
 def _validate_reader_args(rel_path, text, extra_external):
     if not is_nonempty_str(rel_path):
         raise ValueError("rel_path must be non-empty str")
@@ -721,6 +760,8 @@ def scan_dockerfile(rel_path, text, extra_external=None):
             val = _strip_quotes((m.group(3) or "").strip())
             default = None if any((not val, "$" in val)) else val
             facts.append(make_fact(var, _dockerfile_boundary(var, kw, extra_external), "declare", rel_path, idx, stripped, default=default, source_rule=f"dockerfile_{kw}"))
+    for idx, var, stripped in _dockerfile_run_reads(text):
+        facts.append(make_fact(var, _dockerfile_boundary(var, "ARG", extra_external), "read", rel_path, idx, stripped, required=False, source_rule="dockerfile_RUN"))
     return {"facts": facts, "undecided": [], "partial_parse": []}
 
 
@@ -737,16 +778,18 @@ def scan_compose(rel_path, text, repo_name, service_owners=None, extra_external=
     return {"facts": facts, "undecided": undecided, "partial_parse": partial_parse, "third_party_consumed": sorted(set(third_party))}
 
 
-def scan_ci(rel_path, text, extra_external=None):
+def scan_ci(rel_path, text, extra_external):
     _validate_reader_args(rel_path, text, extra_external)
     facts = []
     pat = re.compile(r"\$\{\{\s*(?:secrets|vars|env)\.([A-Z][A-Z0-9_]*)\s*\}\}")
     for idx, line in enumerate(text.split("\n"), 1):
         stripped = line.strip()
-        if not stripped:
-            continue
         for m in pat.finditer(stripped):
             var = m.group(1)
             boundary = "os_builtin" if is_builtin_var(var, extra_external) else "ci"
             facts.append(make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci"))
+    for idx, var, stripped in _ci_env_entries(text):
+        boundary = "os_builtin" if is_builtin_var(var, extra_external) else "ci"
+        facts.append(make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci_env"))
+        facts.append(make_fact(var, boundary, "read", rel_path, idx, stripped, required=False, source_rule="ci_env"))
     return {"facts": facts, "undecided": [], "partial_parse": []}

@@ -1,80 +1,33 @@
-[PASS] kp-audit cli (5.9s)
+[PASS] kp-audit cli (98.1s)
 
-# Audit Report for `cli` Unit
+0. Spec Self-Contradictions & Precision Traps:
+- No internal contradictions found. The distinction between `_parse_simple` (1 positional), `_parse_decide` (2 positionals), and `_parse_clear` (2 positionals) is consistently enforced in `design.md`.
+- The `_parse_flags` logic correctly handles `--json` as a special case to avoid it being treated as a value-flag, which aligns with the `spec.md` requirement for a boolean flag.
+- Boundary rule for `repo_name` (fallback to `"repo"`) is consistently applied in `analyze_repo`.
 
-## 0. Spec Self-Contradictions & Precision Traps
+1. Field / Naming / Spec Drift:
+- `spec.md` REQ-1 defines `target_boundary` as a return key for `parse_argv`. `design.md` `_make_result` includes this key, and `_parse_decide` populates it. `_parse_clear` and `_parse_simple` do not populate it, leaving it `None`, which is consistent with the `str | None` type.
 
-**No internal contradictions found.** The spec is consistent and well-defined. No float-precision traps or undefined tie-breaking rules.
+2. Redundancy or Over-Engineering:
+- The separation of `_scan_code_file` and `_scan_config_file` is appropriate given the different logic required for AST-based readers vs. config-based readers (e.g., `compose` requiring `service_owners`).
 
----
+3. Business Logic / Mutual-Exclusion Bugs:
+- `_parse_flags` correctly handles the `i + 1 >= len(args)` check to prevent index out of bounds when a value-flag is provided at the end of the string.
+- `_run_decide` correctly implements the "replace existing" logic by filtering out the old `finding_id` before appending the new decision.
+- `_summarize` correctly distinguishes between `decided` (any decision) and `stale_decisions` (specifically those with `state: stale`).
 
-## 1. Field / Naming / Spec Drift
+4. Missing Critical Edge-Case Tests:
+- `_parse_simple`: No test case for `check --json` (where `--json` is the only flag). `_parse_flags` handles this, but `_parse_simple`'s `len(pos) != 1` check is the primary gate.
+- `_run_decide`: No test case for a `finding_id` that exists but has no `evidence` list (could cause `verdict_fingerprint` to fail if not handled by the core).
+- `analyze_repo`: No test case for a directory that exists but is inaccessible (permission denied) during `walk_repo`.
 
-**No drift detected.** The design.md and test cases align with spec.md requirements.
+5. Requirement-by-Requirement Audit:
+REQ-1: PASS - `parse_argv` is fully decomposed into `_validate_argv`, `_parse_flags`, `_parse_simple`, `_parse_decide`, and `_parse_clear` with correct positional/flag counts.
+REQ-2: PASS - `analyze_repo` implements the full pipeline including `walk_repo`, `_scan_file` dispatching, `make_coverage`, `reconcile`, and `diff_inventories`.
+REQ-3: PASS - `format_report` correctly branches between `_format_json` and `_format_text`.
+REQ-4: PASS - `run_cli` and `main` correctly handle the subcommand dispatching and exit code mapping (0 for success, 2 for errors).
 
----
-
-## 2. Redundancy or Over-Engineering
-
-**No significant redundancy.** The function decomposition is appropriate for the complexity.
-
----
-
-## 3. Business Logic / Mutual-Exclusion Bugs
-
-**Potential issue:** In `_run_decide`, the spec says "finds verdict matching `finding_id` (if not found, returns `exit_code = 2`)". The design implements this correctly. However, the `_run_decide` function calls `analyze_repo` which may raise `ValueError` for invalid repo paths, but the error handling is in `run_cli` which catches `ValueError` and returns exit code 2. This is consistent.
-
-**No loop termination or cross-function reuse bugs detected.**
-
----
-
-## 4. Missing Critical Edge-Case Tests
-
-| Edge Case | Tested? | Notes |
-|---|---|---|
-| Empty argv | ✅ | `cases_run_cli.json`, `cases_parse_argv.json` |
-| Non-list argv | ✅ | `cases_validate_argv.json` |
-| Non-string elements | ✅ | `cases_validate_argv.json` |
-| Unknown subcommand | ✅ | `cases_validate_argv.json` |
-| Missing required flags | ✅ | `cases_parse_decide.json` |
-| Invalid status values | ✅ | `cases_parse_decide.json` |
-| Unknown flags | ✅ | `cases_parse_flags.json` |
-| Missing flag values | ✅ | `cases_parse_flags.json` |
-| Too many positionals | ✅ | `cases_parse_simple.json`, `cases_parse_decide.json`, `cases_parse_clear.json` |
-| Finding not found in decide | ✅ | `cases_run_decide.json` |
-| Invalid repo path | ✅ | `cases_run_check.json`, `cases_run_inventory.json`, `cases_run_scan.json` |
-| Empty facts list | ✅ | `cases__current_vars.json` |
-| Empty verdicts | ✅ | `cases__summarize.json` |
-| All verdict types | ✅ | `cases__summarize.json` |
-| Stale decisions | ✅ | `cases__summarize.json` |
-| Blind spots in text output | ✅ | `cases__format_text.json` |
-| Missing verdict fields | ✅ | `cases__format_text.json` |
-| JSON output format | ✅ | `cases__format_json.json` |
-| All subcommand dispatch | ✅ | `cases__dispatch.json` |
-| Code file dispatch | ✅ | `cases__scan_code_file.json` |
-| Config file dispatch | ✅ | `cases__scan_config_file.json` |
-| Unknown file kind | ✅ | `cases__scan_file.json` |
-| Empty repo analysis | ✅ | `cases_analyze_repo.json` |
-| Nested path basename | ✅ | `cases_analyze_repo.json` |
-| Trailing slash basename | ✅ | `cases_analyze_repo.json` |
-
-**All critical edge cases appear to be covered.**
-
----
-
-## 5. Requirement-by-Requirement Audit
-
-**REQ-1: PASS** - `parse_argv` is fully implemented with `_validate_argv`, `_parse_flags`, `_make_result`, `_parse_simple`, `_parse_decide`, `_parse_clear`. All validation rules (non-list, empty, non-string elements, unknown subcommand, missing args, unknown flags, missing flag values, invalid status) are tested.
-
-**REQ-2: PASS** - `analyze_repo` is fully implemented with `_scan_code_file`, `_scan_config_file`, `_scan_file`, `_current_vars`, `_summarize`. All file kind dispatch, boundary assignment, coverage building, reconciliation, and baseline diff logic are present and tested.
-
-**REQ-3: PASS** - `format_report` is fully implemented with `_format_json` and `_format_text`. Both JSON and text formatting are tested with various report structures including non-aligned verdicts and blind spots.
-
-**REQ-4: PASS** - `run_cli` and `main` are fully implemented with `_dispatch`, `_run_check`, `_run_inventory`, `_run_scan`, `_run_decide`, `_run_clear`. All subcommands, error handling (ValueError → exit code 2), and I/O writing are present and tested.
-
----
-
-**VERDICT: PASS**
+VERDICT: PASS
 
 ---
 Next: `zunft build-unit /home/kai/products/zunenv/units/cli`
