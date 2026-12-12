@@ -2,23 +2,29 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import sys
 
 from zunenv._loader import load_cli
 
-__version__ = "0.2.0"
+try:
+    __version__ = importlib.metadata.version("zunenv")
+except importlib.metadata.PackageNotFoundError:
+    __version__ = "0.2.1"
+
 __all__ = ["__version__", "main", "run_cli"]
 
 _HELP_TEXT = f"""zunenv {__version__} - deterministic, boundary-aware static env & config checker
 
 Usage:
-  zunenv check <repo> [--json]
-  zunenv inventory <repo> [--json]
-  zunenv scan <repo>
-  zunenv decide <repo> <finding_id> --status <accepted|ignored|deferred> [--reason <text>]
-  zunenv clear <repo> <finding_id>
+  zunenv check <repo> [--json] [--mode <service|cli|library>]
+  zunenv inventory <repo> [--json] [--mode <service|cli|library>]
+  zunenv scan <repo> [--json] [--mode <service|cli|library>]
+  zunenv decide <repo> <finding_id> --status <accepted|ignored_optional|external|assigned_boundary> --reason <text> [--boundary <name>] [--json]
+  zunenv clear <repo> <finding_id> [--json]
 
 Options:
+  --mode <mode>  service (default: require all env vars), cli or library (allow optional vars with defaults)
   -h, --help     Show this help message and exit
   -V, --version  Show version and exit
 """
