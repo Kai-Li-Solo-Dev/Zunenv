@@ -23,5 +23,11 @@
       "ripgrep_false_unused": 0,
       "harness_dynamic_undecided_detected": 5
     }
+  },
+  "structure_review": {
+    "unit": "cli",
+    "reason": "thin CLI wrapper reads __version__ dynamically from package metadata and documents --mode and valid --status values in --help",
+    "changed_files": ["zunenv/__init__.py"],
+    "owner_decision": "Kai approved updating thin CLI wrapper zunenv/__init__.py to read __version__ dynamically from importlib.metadata and document --mode in --help so v0.2.1 CLI output matches pyproject.toml."
   }
 }
