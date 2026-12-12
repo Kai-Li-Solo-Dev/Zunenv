@@ -677,6 +677,7 @@ def _default_config():
         "extra_external": [],
         "service_owners": {},
         "reconcile_boundaries": None,
+        "mode": "service",
     }
 
 
@@ -698,6 +699,10 @@ def _normalize_config(table):
     out["service_owners"] = dict(owners)
     rb = table.get("reconcile_boundaries")
     out["reconcile_boundaries"] = None if rb is None else normalize_str_list(rb, "reconcile_boundaries")
+    mode = table.get("mode", "service")
+    if mode not in ("service", "cli", "library"):
+        raise ValueError("mode must be 'service', 'cli', or 'library'")
+    out["mode"] = mode
     return out
 
 

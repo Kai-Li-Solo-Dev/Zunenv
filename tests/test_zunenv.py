@@ -81,7 +81,7 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(by_fid["app_runtime::OPT_FLAG"], "default_conflict")
         self.assertNotIn("app_runtime::RUNTIME_WRITTEN", by_fid)
         self.assertEqual(by_fid["ci::DEPLOY_TOKEN"], "aligned")
-        self.assertEqual(by_fid["third_party_service::POSTGRES_PASSWORD"], "undecided")
+        self.assertEqual(by_fid["third_party_service::POSTGRES_PASSWORD"], "aligned")
         self.assertEqual(rep["third_party_consumed"], ["DB_PASS"])
         self.assertEqual(
             rep["coverage"]["unsupported"],
@@ -255,6 +255,65 @@ class ZunenvE2ETest(unittest.TestCase):
         with redirect_stderr(err):
             self.assertEqual(zunenv.main([]), 2)
         self.assertIn("Usage:", err.getvalue())
+
+    def test_compose_passthrough_third_party_undecided_list_and_mode(self):
+        self._write(
+            "compose.yml",
+            "services:\n"
+            "  db:\n"
+            "    image: postgres:16\n"
+            "    environment:\n"
+            "      - POSTGRES_PASSWORD=secret\n"
+            "  web:\n"
+            "    build: .\n"
+            "    environment:\n"
+            "      - REDIS_URL\n",
+        )
+        self._write(
+            "app.py",
+            "import os\n"
+            "r = os.environ['REDIS_URL']\n"
+            "opt = os.getenv('OPT_TIMEOUT', '30')\n"
+            "req = os.environ['REQ_SECRET']\n"
+            "k = 'DYN'\n"
+            "d = os.getenv(k)\n",
+        )
+        # Default service mode: OPT_TIMEOUT is missing_declaration, POSTGRES_PASSWORD is aligned, REDIS_URL is aligned
+        res_srv = cli.run_cli(["check", self.tmp, "--json"])
+        self.assertEqual(res_srv["exit_code"], 1)
+        rep_srv = json.loads(res_srv["stdout"])
+        v_srv = {(x["boundary"], x["var"]): x["verdict"] for x in rep_srv["verdicts"]}
+        self.assertEqual(rep_srv["mode"], "service")
+        self.assertEqual(v_srv[("app_runtime", "REDIS_URL")], "aligned")
+        self.assertEqual(v_srv[("third_party_service", "POSTGRES_PASSWORD")], "aligned")
+        self.assertEqual(v_srv[("app_runtime", "OPT_TIMEOUT")], "missing_declaration")
+        self.assertEqual(v_srv[("app_runtime", "REQ_SECRET")], "missing_declaration")
+        self.assertEqual(len(rep_srv["undecided"]), 1)
+        self.assertEqual(rep_srv["undecided"][0]["file"], "app.py")
+
+        # Text output includes file:line, (required)/(optional), and dynamic lookup list
+        txt = cli.run_cli(["check", self.tmp])["stdout"]
+        self.assertIn("app.py:4", txt)
+        self.assertIn("(required)", txt)
+        self.assertIn("(optional)", txt)
+        self.assertIn("dynamic_or_unresolved=1", txt)
+        self.assertIn("[undecided] app.py:6", txt)
+
+        # CLI mode: OPT_TIMEOUT becomes aligned, REQ_SECRET stays missing_declaration
+        res_cli = cli.run_cli(["check", self.tmp, "--mode", "cli", "--json"])
+        rep_cli = json.loads(res_cli["stdout"])
+        v_cli = {(x["boundary"], x["var"]): x["verdict"] for x in rep_cli["verdicts"]}
+        self.assertEqual(rep_cli["mode"], "cli")
+        self.assertEqual(v_cli[("app_runtime", "OPT_TIMEOUT")], "aligned")
+        self.assertEqual(v_cli[("app_runtime", "REQ_SECRET")], "missing_declaration")
+
+        # zunenv.toml mode = "library"
+        self._write("zunenv.toml", '[zunenv]\nmode = "library"\n')
+        rep_lib = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        v_lib = {(x["boundary"], x["var"]): x["verdict"] for x in rep_lib["verdicts"]}
+        self.assertEqual(rep_lib["mode"], "library")
+        self.assertEqual(v_lib[("app_runtime", "OPT_TIMEOUT")], "aligned")
+        self.assertEqual(v_lib[("app_runtime", "REQ_SECRET")], "missing_declaration")
 
 
 if __name__ == "__main__":

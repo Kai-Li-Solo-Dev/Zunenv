@@ -15,7 +15,8 @@
       "file": "a.py",
       "line": 1
      }
-    ]
+    ],
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -49,7 +50,8 @@
       "file": "a.py",
       "line": 1
      }
-    ]
+    ],
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -83,7 +85,8 @@
       "file": "a.py",
       "line": 1
      }
-    ]
+    ],
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -122,7 +125,8 @@
       "file": "a.py",
       "line": 1
      }
-    ]
+    ],
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -161,7 +165,8 @@
       "line": 2,
       "required": true
      }
-    ]
+    ],
+    "service"
    ],
    "預期": {
     "finding_id": "os_builtin::PATH",
@@ -178,6 +183,41 @@
     "rule_id": "core.os_builtin_implicit",
     "detail": "",
     "required": null,
+    "decision": null
+   }
+  },
+  {
+   "名字": "cli_mode_optional_allowed",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "OPT_KNOB",
+    "app_runtime",
+    [
+     {
+      "file": "app.py",
+      "line": 4,
+      "required": false
+     }
+    ],
+    "cli"
+   ],
+   "預期": {
+    "finding_id": "app_runtime::OPT_KNOB",
+    "var": "OPT_KNOB",
+    "boundary": "app_runtime",
+    "verdict": "aligned",
+    "evidence": [
+     {
+      "file": "app.py",
+      "line": 4,
+      "required": false
+     }
+    ],
+    "rule_id": "core.optional_read_allowed",
+    "detail": "",
+    "required": false,
     "decision": null
    }
   }

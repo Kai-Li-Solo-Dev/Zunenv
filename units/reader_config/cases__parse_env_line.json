@@ -54,12 +54,25 @@
    ]
   },
   {
-   "名字": "dash prefix no separator",
+   "名字": "dash prefix passthrough var",
    "reqs": [
     3
    ],
    "參數": [
     "- FOO"
+   ],
+   "預期": [
+    "FOO",
+    ""
+   ]
+  },
+  {
+   "名字": "dash prefix invalid var no separator",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "- 123BAD"
    ],
    "預期": [
     null,

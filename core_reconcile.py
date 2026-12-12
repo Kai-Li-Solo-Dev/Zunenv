@@ -148,36 +148,44 @@ def _case_both(var, boundary, reads, decls):
     return make_verdict(var, boundary, "aligned", [reads[0], decls[0]], "core.aligned")
 
 
-def _case_reads_only(var, boundary, reads):
+def _case_reads_only(var, boundary, reads, mode="service"):
     sorted_reads = sorted(reads, key=lambda r: (r["file"], r["line"]))
     if boundary == "os_builtin":
         return make_verdict(var, boundary, "aligned", sorted_reads, "core.os_builtin_implicit")
     reqs = set(map(lambda r: r.get("required"), reads))
     req = True if True in reqs else (False if reqs == {False} else None)
+    if (mode in ("cli", "library"), req is False) == (True, True):
+        return make_verdict(var, boundary, "aligned", sorted_reads, "core.optional_read_allowed", required=False)
     return make_verdict(var, boundary, "missing_declaration", sorted_reads, "core.missing_declaration", required=req)
 
 
 def _case_decls_only(var, boundary, decls, undecideds, has_bu, has_repo_blind_spot):
-    if boundary == "os_builtin":
-        return make_verdict(var, boundary, "aligned", decls, "core.os_builtin_implicit")
+    implicit_rules = {
+        "os_builtin": "core.os_builtin_implicit",
+        "third_party_service": "core.third_party_implicit",
+    }
+    if boundary in implicit_rules:
+        return make_verdict(var, boundary, "aligned", decls, implicit_rules[boundary])
     if has_bu:
         ev = decls + list(filter(lambda u: u.get("boundary") == boundary, undecideds))
-        verdict, ev, rule_id, detail = "undecided", ev, "core.shadowed_by_undecided", "dynamic or unresolved reader in boundary"
+        verdict, rule_id, detail = "undecided", "core.shadowed_by_undecided", "dynamic or unresolved reader in boundary"
     elif has_repo_blind_spot:
-        verdict, ev, rule_id, detail = "undecided", decls, "core.repo_blind_spot", "unsupported, partial, or unreadable files in coverage"
+        ev = decls
+        verdict, rule_id, detail = "undecided", "core.repo_blind_spot", "unsupported, partial, or unreadable files in coverage"
     else:
-        verdict, ev, rule_id, detail = "unused_declaration", decls, "core.unused_declaration", ""
+        ev = decls
+        verdict, rule_id, detail = "unused_declaration", "core.unused_declaration", ""
     return make_verdict(var, boundary, verdict, ev, rule_id, detail)
 
 
-def _reconcile_one(boundary, var, facts, undecideds, has_repo_blind_spot):
+def _reconcile_one(boundary, var, facts, undecideds, has_repo_blind_spot, mode="service"):
     bf = list(filter(lambda f: f["boundary"] == boundary and f["var"] == var, facts))
     reads = list(filter(lambda f: f["role"] == "read", bf))
     decls = list(filter(lambda f: f["role"] in {"declare", "declare_commented"}, bf))
     if reads and decls:
         return _case_both(var, boundary, reads, decls)
     if reads:
-        return _case_reads_only(var, boundary, reads)
+        return _case_reads_only(var, boundary, reads, mode)
     matching = list(filter(lambda u: u.get("boundary") == boundary, undecideds))
     if decls:
         return _case_decls_only(var, boundary, decls, undecideds, bool(matching), has_repo_blind_spot)
@@ -226,8 +234,10 @@ def _cross_boundary_mismatches(facts, mismatch_rules):
     return a + c
 
 
-def reconcile(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries):
+def reconcile(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries, mode):
     _validate_reconcile_inputs(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries)
+    if mode not in ("service", "cli", "library"):
+        raise ValueError("invalid mode")
     blind = _has_repo_blind_spot(coverage)
     b_set = set(_target_boundaries(facts, undecideds, reconcile_boundaries))
     out = _cross_boundary_mismatches(facts, mismatch_rules)
@@ -235,7 +245,7 @@ def reconcile(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_
     done = set(map(lambda v: (v["boundary"], v["var"]), out)) | set(map(lambda e: (e.get("boundary"), e.get("var")), ev_items))
     active = filter(lambda f: f["boundary"] in b_set and f["role"] != "write", facts)
     pairs = sorted(set(map(lambda f: (f["boundary"], f["var"]), active)) - done)
-    out.extend(map(lambda bv: _reconcile_one(bv[0], bv[1], facts, undecideds, blind), pairs))
+    out.extend(map(lambda bv: _reconcile_one(bv[0], bv[1], facts, undecideds, blind, mode), pairs))
     out.sort(key=lambda v: (v["boundary"], v["var"]))
     return apply_decisions(out, decisions) if decisions is not None else out
 

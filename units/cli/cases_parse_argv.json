@@ -19,7 +19,8 @@
     "finding_id": null,
     "status": null,
     "reason": null,
-    "target_boundary": null
+    "target_boundary": null,
+    "mode": null
    }
   },
   {
@@ -41,7 +42,8 @@
     "finding_id": null,
     "status": null,
     "reason": null,
-    "target_boundary": null
+    "target_boundary": null,
+    "mode": null
    }
   },
   {
@@ -63,7 +65,8 @@
     "finding_id": null,
     "status": null,
     "reason": null,
-    "target_boundary": null
+    "target_boundary": null,
+    "mode": null
    }
   },
   {
@@ -84,7 +87,8 @@
     "finding_id": null,
     "status": null,
     "reason": null,
-    "target_boundary": null
+    "target_boundary": null,
+    "mode": null
    }
   },
   {
@@ -113,7 +117,8 @@
     "finding_id": "f1",
     "status": "ignored_optional",
     "reason": "x",
-    "target_boundary": "app_runtime"
+    "target_boundary": "app_runtime",
+    "mode": null
    }
   },
   {
@@ -139,7 +144,8 @@
     "finding_id": "f1",
     "status": "accepted",
     "reason": "ok",
-    "target_boundary": null
+    "target_boundary": null,
+    "mode": null
    }
   },
   {
@@ -161,7 +167,8 @@
     "finding_id": "f1",
     "status": null,
     "reason": null,
-    "target_boundary": null
+    "target_boundary": null,
+    "mode": null
    }
   },
   {
@@ -184,7 +191,8 @@
     "finding_id": "f1",
     "status": null,
     "reason": null,
-    "target_boundary": null
+    "target_boundary": null,
+    "mode": null
    }
   },
   {

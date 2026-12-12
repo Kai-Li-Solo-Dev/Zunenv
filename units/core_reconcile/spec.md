@@ -23,10 +23,10 @@ Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python s
    - Return the new `list[dict]` in the original order.
 
 3. **Core boundary-scoped reconciliation (`reconcile`)**:
-   - Inputs: `facts: list[dict]`, `undecideds: list[dict]`, `coverage: dict`, `decisions: list[dict] | None = None`, `mismatch_rules: dict | None = None`, `reconcile_boundaries: list[str] | None = None`.
+   - Inputs: `facts: list[dict]`, `undecideds: list[dict]`, `coverage: dict`, `decisions: list[dict] | None = None`, `mismatch_rules: dict | None = None`, `reconcile_boundaries: list[str] | None = None`, `mode: str = "service"`.
    - Strict validation (raise `ValueError` on any violation):
      - `facts` and `undecideds` must be `list` of `dict`; `coverage` must be a `dict`.
-     - `decisions` must be `None` or `list` of `dict`; `mismatch_rules` must be `None` or `dict`; `reconcile_boundaries` must be `None` or `list` of non-empty `str`.
+     - `decisions` must be `None` or `list` of `dict`; `mismatch_rules` must be `None` or `dict`; `reconcile_boundaries` must be `None` or `list` of non-empty `str`; `mode` must be one of `"service"`, `"cli"`, or `"library"`.
    - Determine target boundaries: if `reconcile_boundaries` is provided, reconcile only those boundaries; otherwise reconcile all distinct boundaries present in `facts` and `undecideds`, sorted ascending.
    - Determine repo-wide blind spot: `has_repo_blind_spot = bool(coverage.get("unsupported")) or bool(coverage.get("partial_parse")) or bool(coverage.get("unreadable"))`.
    - Cross-boundary mismatch checks (when `mismatch_rules` is provided):
@@ -43,9 +43,11 @@ Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python s
       - **Case 2 (`reads` non-empty, `decls` empty)**:
         - If `boundary == "os_builtin"`: emit `"aligned"` (`rule_id="core.os_builtin_implicit"`) with evidence `reads` (sorted by `(file, line)`), since OS/toolchain built-in variables are implicitly provided by the environment.
         - Otherwise compute `req`: `True` if any read has `required is True`; else `False` if all reads have `required is False`; else `None`.
-        - Emit `"missing_declaration"` (`rule_id="core.missing_declaration"`, `required=req`) with evidence `reads` (sorted by `(file, line)`).
+        - If `mode in ("cli", "library")` and `req is False`: emit `"aligned"` (`rule_id="core.optional_read_allowed"`, `required=False`) with evidence `reads` (sorted by `(file, line)`), since optional env knobs with defaults are allowed in CLI/library mode.
+        - Otherwise emit `"missing_declaration"` (`rule_id="core.missing_declaration"`, `required=req`) with evidence `reads` (sorted by `(file, line)`).
       - **Case 3 (`decls` non-empty, `reads` empty)**:
         - If `boundary == "os_builtin"`: emit `"aligned"` (`rule_id="core.os_builtin_implicit"`) with evidence `decls`, symmetric with Case 2 (OS/toolchain built-in variables declared in config/Dockerfile are consumed by the runtime/toolchain).
+        - Else if `boundary == "third_party_service"`: emit `"aligned"` (`rule_id="core.third_party_implicit"`) with evidence `decls` (third-party container images such as postgres/redis consume their declared variables internally).
         - Else if `has_boundary_undecided`: emit `"undecided"` (`rule_id="core.shadowed_by_undecided"`, detail noting dynamic/unresolved reader in boundary) with evidence `decls` + matching `undecideds`.
         - Else if `has_repo_blind_spot`: emit `"undecided"` (`rule_id="core.repo_blind_spot"`, detail noting unsupported/partial/unreadable files in coverage) with evidence `decls`.
         - Else: emit `"unused_declaration"` (`rule_id="core.unused_declaration"`) with evidence `decls`.

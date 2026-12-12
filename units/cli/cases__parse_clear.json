@@ -19,7 +19,8 @@
     "finding_id": "f1",
     "status": null,
     "reason": null,
-    "target_boundary": null
+    "target_boundary": null,
+    "mode": null
    }
   },
   {
@@ -41,7 +42,8 @@
     "finding_id": "f1",
     "status": null,
     "reason": null,
-    "target_boundary": null
+    "target_boundary": null,
+    "mode": null
    }
   },
   {

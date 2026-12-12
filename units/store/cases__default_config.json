@@ -12,7 +12,8 @@
     "exclude_files": [],
     "extra_external": [],
     "service_owners": {},
-    "reconcile_boundaries": null
+    "reconcile_boundaries": null,
+    "mode": "service"
    }
   },
   {
@@ -26,7 +27,8 @@
     "exclude_files": [],
     "extra_external": [],
     "service_owners": {},
-    "reconcile_boundaries": null
+    "reconcile_boundaries": null,
+    "mode": "service"
    }
   }
  ]

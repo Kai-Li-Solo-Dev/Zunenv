@@ -79,7 +79,7 @@
      }
     }
    ],
-   "預期": "zunenv: myrepo (exit 3)\naligned=0 drift=1 undecided=1 decided=1 stale_decisions=1\n[drift] f1 (DB@test) mismatch\n[undecided] f2 (Y@app_runtime) \nblind spots: unsupported=1 unreadable=2 partial_parse=1\n"
+   "預期": "zunenv: myrepo (exit 3)\naligned=0 drift=1 undecided=1 decided=1 stale_decisions=1\n[drift] f1 (DB@test) mismatch\n[undecided] f2 (Y@app_runtime) \nblind spots: unsupported=1 unreadable=2 partial_parse=1 dynamic_or_unresolved=0\n"
   },
   {
    "名字": "missing_verdict_fields_fall_back_to_question_mark_and_partial_parse_blind_spot",
@@ -109,7 +109,56 @@
      }
     }
    ],
-   "預期": "zunenv: r (exit 2)\naligned=0 drift=1 undecided=0 decided=0 stale_decisions=0\n[?] ? (?@?) \nblind spots: unsupported=0 unreadable=0 partial_parse=1\n"
+   "預期": "zunenv: r (exit 2)\naligned=0 drift=1 undecided=0 decided=0 stale_decisions=0\n[?] ? (?@?) \nblind spots: unsupported=0 unreadable=0 partial_parse=1 dynamic_or_unresolved=0\n"
+  },
+  {
+   "名字": "evidence_location_required_and_undecided_list",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    {
+     "repo": "app",
+     "exit_code": 1,
+     "summary": {
+      "aligned": 0,
+      "drift": 1,
+      "undecided": 0,
+      "decided": 0,
+      "stale_decisions": 0
+     },
+     "verdicts": [
+      {
+       "verdict": "missing_declaration",
+       "finding_id": "app_runtime::SECRET",
+       "var": "SECRET",
+       "boundary": "app_runtime",
+       "required": true,
+       "evidence": [
+        {
+         "file": "app.py",
+         "line": 7
+        }
+       ],
+       "reason": ""
+      }
+     ],
+     "undecided": [
+      {
+       "file": "dyn.py",
+       "line": 3,
+       "snippet": "os.getenv(k)",
+       "reason": "non-literal env var name"
+      }
+     ],
+     "coverage": {
+      "unsupported": [],
+      "unreadable": [],
+      "partial_parse": []
+     }
+    }
+   ],
+   "預期": "zunenv: app (exit 1)\naligned=0 drift=1 undecided=0 decided=0 stale_decisions=0\n[missing_declaration] app_runtime::SECRET (SECRET@app_runtime) (required) app.py:7 \nblind spots: unsupported=0 unreadable=0 partial_parse=0 dynamic_or_unresolved=1\n  [undecided] dyn.py:3 os.getenv(k) (non-literal env var name)\n"
   }
  ]
 }

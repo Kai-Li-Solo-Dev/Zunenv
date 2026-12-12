@@ -7,7 +7,8 @@
     2
    ],
    "參數": [
-    "myrepo"
+    "myrepo",
+    null
    ],
    "先有的檔": {
     "myrepo/.keep": ""
@@ -39,7 +40,9 @@
     "stale_decisions": 0,
     "third_party_consumed": [],
     "baseline_diff": null,
-    "vars": {}
+    "vars": {},
+    "mode": "service",
+    "undecided": []
    }
   },
   {
@@ -48,7 +51,8 @@
     2
    ],
    "參數": [
-    "path/to/repo"
+    "path/to/repo",
+    null
    ],
    "先有的檔": {
     "path/to/repo/.keep": ""
@@ -80,7 +84,9 @@
     "stale_decisions": 0,
     "third_party_consumed": [],
     "baseline_diff": null,
-    "vars": {}
+    "vars": {},
+    "mode": "service",
+    "undecided": []
    }
   },
   {
@@ -89,7 +95,8 @@
     2
    ],
    "參數": [
-    "myrepo/"
+    "myrepo/",
+    null
    ],
    "先有的檔": {
     "myrepo/.keep": ""
@@ -121,7 +128,9 @@
     "stale_decisions": 0,
     "third_party_consumed": [],
     "baseline_diff": null,
-    "vars": {}
+    "vars": {},
+    "mode": "service",
+    "undecided": []
    }
   }
  ]

@@ -31,32 +31,32 @@ Top-level CLI orchestration for `zunenv`. Parses argv, walks the repo, dispatche
 - 例子：`_parse_flags(["repo", "--json"], set())` → `(["repo"], {"json": True})`；`_parse_flags(["repo", "--status", "accepted"], {"--status"})` → `(["repo"], {"status": "accepted"})`；`_parse_flags(["--bogus"], set())` → 丟 `ValueError("unknown flag: --bogus")`。
 
 ### _make_result
-- 拿到：`command: str`、`repo: str`、`as_json: bool`、`finding_id: str | None = None`、`status: str | None = None`、`reason: str | None = None`、`target_boundary: str | None = None`
-- 交出：`dict` — 固定 7 個 key：`command`、`repo`、`json`、`finding_id`、`status`、`reason`、`target_boundary`
-- 要做的事：回傳 `{"command": command, "repo": repo, "json": as_json, "finding_id": finding_id, "status": status, "reason": reason, "target_boundary": target_boundary}`。
-- 例子：`_make_result("check", "r", False)` → `{"command": "check", "repo": "r", "json": False, "finding_id": None, "status": None, "reason": None, "target_boundary": None}`。
+- 拿到：`command: str`、`repo: str`、`as_json: bool`、`finding_id: str | None = None`、`status: str | None = None`、`reason: str | None = None`、`target_boundary: str | None = None`、`mode: str | None = None`
+- 交出：`dict` — 固定 8 個 key：`command`、`repo`、`json`、`finding_id`、`status`、`reason`、`target_boundary`、`mode`
+- 要做的事：回傳 `{"command": command, "repo": repo, "json": as_json, "finding_id": finding_id, "status": status, "reason": reason, "target_boundary": target_boundary, "mode": mode}`。
+- 例子：`_make_result("check", "r", False)` → `{"command": "check", "repo": "r", "json": False, "finding_id": None, "status": None, "reason": None, "target_boundary": None, "mode": None}`。
 
 ### _parse_simple
 - 拿到：`cmd: str`（`"check"`/`"inventory"`/`"scan"`）、`rest: list[str]`
-- 交出：`dict`（同 `_make_result` 的 7-key 形狀：`command`、`repo`、`json`、`finding_id`、`status`、`reason`、`target_boundary`）
-- 要做的事：呼叫 `pos, flags = _parse_flags(rest, set())`；若 `len(pos) != 1` 丟 `ValueError(f"{cmd} requires exactly one <repo> argument")`；回傳 `_make_result(cmd, pos[0], flags.get("json", False))`。
-- 例子：`_parse_simple("check", ["repo"])` → `{"command": "check", "repo": "repo", "json": False, "finding_id": None, "status": None, "reason": None, "target_boundary": None}`；`_parse_simple("check", [])` → 丟 `ValueError("check requires exactly one <repo> argument")`。
+- 交出：`dict`（同 `_make_result` 的 8-key 形狀：`command`、`repo`、`json`、`finding_id`、`status`、`reason`、`target_boundary`、`mode`）
+- 要做的事：呼叫 `pos, flags = _parse_flags(rest, {"--mode"})`；若 `len(pos) != 1` 丟 `ValueError(f"{cmd} requires exactly one <repo> argument")`；令 `mode = flags.get("mode")`；若 `mode is not None and mode not in ("service", "cli", "library")` 丟 `ValueError(f"invalid mode: {mode}")`；回傳 `_make_result(cmd, pos[0], flags.get("json", False), mode=mode)`。
+- 例子：`_parse_simple("check", ["repo"])` → `{"command": "check", "repo": "repo", "json": False, "finding_id": None, "status": None, "reason": None, "target_boundary": None, "mode": None}`；`_parse_simple("check", ["repo", "--mode", "cli"])` → `{"command": "check", "repo": "repo", "json": False, "finding_id": None, "status": None, "reason": None, "target_boundary": None, "mode": "cli"}`；`_parse_simple("check", [])` → 丟 `ValueError("check requires exactly one <repo> argument")`。
 
 ### _parse_decide
 - 拿到：`rest: list[str]`
-- 交出：`dict`（同 `_make_result` 的 7-key 形狀）
+- 交出：`dict`（同 `_make_result` 的 8-key 形狀：`command`、`repo`、`json`、`finding_id`、`status`、`reason`、`target_boundary`、`mode`）
 - 要做的事：呼叫 `pos, flags = _parse_flags(rest, {"--status", "--reason", "--boundary"})`；若 `len(pos) != 2` 丟 `ValueError("decide requires <repo> and <finding_id>")`；若 `"status" not in flags` 丟 `ValueError("decide requires --status")`；若 `"reason" not in flags` 丟 `ValueError("decide requires --reason")`；若 `flags["status"] not in VALID_STATUSES` 丟 `ValueError(f"invalid status: {flags['status']}")`；回傳 `_make_result("decide", pos[0], flags.get("json", False), finding_id=pos[1], status=flags["status"], reason=flags["reason"], target_boundary=flags.get("boundary"))`。
-- 例子：`_parse_decide(["r", "f1", "--status", "accepted", "--reason", "ok"])` → `{"command": "decide", "repo": "r", "json": False, "finding_id": "f1", "status": "accepted", "reason": "ok", "target_boundary": None}`；`_parse_decide(["r", "f1"])` → 丟 `ValueError("decide requires --status")`。
+- 例子：`_parse_decide(["r", "f1", "--status", "accepted", "--reason", "ok"])` → `{"command": "decide", "repo": "r", "json": False, "finding_id": "f1", "status": "accepted", "reason": "ok", "target_boundary": None, "mode": None}`；`_parse_decide(["r", "f1"])` → 丟 `ValueError("decide requires --status")`。
 
 ### _parse_clear
 - 拿到：`rest: list[str]`
-- 交出：`dict`（同 `_make_result` 的 7-key 形狀：`command`、`repo`、`json`、`finding_id`、`status`、`reason`、`target_boundary`）
+- 交出：`dict`（同 `_make_result` 的 8-key 形狀：`command`、`repo`、`json`、`finding_id`、`status`、`reason`、`target_boundary`、`mode`）
 - 要做的事：呼叫 `pos, flags = _parse_flags(rest, set())`；若 `len(pos) != 2` 丟 `ValueError("clear requires <repo> and <finding_id>")`；回傳 `_make_result("clear", pos[0], flags.get("json", False), finding_id=pos[1])`。
-- 例子：`_parse_clear(["r", "f1"])` → `{"command": "clear", "repo": "r", "json": False, "finding_id": "f1", "status": None, "reason": None, "target_boundary": None}`；`_parse_clear(["r"])` → 丟 `ValueError("clear requires <repo> and <finding_id>")`。
+- 例子：`_parse_clear(["r", "f1"])` → `{"command": "clear", "repo": "r", "json": False, "finding_id": "f1", "status": None, "reason": None, "target_boundary": None, "mode": None}`；`_parse_clear(["r"])` → 丟 `ValueError("clear requires <repo> and <finding_id>")`。
 
 ### parse_argv
 - 拿到：`argv: list[str]`
-- 交出：`dict`（7-key 形狀：`command`、`repo`、`json`、`finding_id`、`status`、`reason`、`target_boundary`）
+- 交出：`dict`（8-key 形狀：`command`、`repo`、`json`、`finding_id`、`status`、`reason`、`target_boundary`、`mode`）
 - 要做的事：呼叫 `_validate_argv(argv)`；令 `cmd = argv[0]`、`rest = argv[1:]`；若 `cmd in ("check", "inventory", "scan")` 回傳 `_parse_simple(cmd, rest)`；若 `cmd == "decide"` 回傳 `_parse_decide(rest)`；否則回傳 `_parse_clear(rest)`。
 - 例子：`parse_argv(["check", "repo"])` → `{"command": "check", "repo": "repo", "json": False, "finding_id": None, "status": None, "reason": None, "target_boundary": None}`；`parse_argv(["decide", "r", "f1", "--status", "ignored_optional", "--reason", "x", "--json"])` → `{"command": "decide", "repo": "r", "json": True, "finding_id": "f1", "status": "ignored_optional", "reason": "x", "target_boundary": None}`。
 
@@ -91,10 +91,10 @@ Top-level CLI orchestration for `zunenv`. Parses argv, walks the repo, dispatche
 - 例子：`_summarize([])` → `{"aligned": 0, "drift": 0, "undecided": 0, "decided": 0, "stale_decisions": 0}`；`_summarize([{"verdict": "aligned"}, {"verdict": "drift", "decision": {"state": "stale"}}])` → `{"aligned": 1, "drift": 1, "undecided": 0, "decided": 1, "stale_decisions": 1}`。
 
 ### analyze_repo
-- 拿到：`repo_path: str`
-- 交出：`dict` — 固定 9 個 key：`repo`、`verdicts`、`coverage`、`summary`、`exit_code`、`stale_decisions`、`third_party_consumed`、`baseline_diff`、`vars`
-- 要做的事：令 `cfg = load_config(repo_path)`、`walk = walk_repo(repo_path, exclude_dirs=cfg["exclude_dirs"], exclude_files=cfg["exclude_files"])`、`repo_name = os.path.basename(os.path.abspath(repo_path)) or "repo"`；初始化 `facts, undecideds, partial_parse, third_party = [], [], [], []`；`for f in walk["files"]` 迴圈：令 `r = _scan_file(f, repo_name, cfg)`，`facts.extend(r.get("facts", []))`、`undecideds.extend(r.get("undecided", []))`、`partial_parse.extend(r.get("partial_parse", []))`、`third_party.extend(r.get("third_party_consumed", []))`；令 `coverage = make_coverage(walk["scanned"], walk["excluded"], walk["unsupported"], partial_parse, walk["unreadable"], len(undecideds))`；令 `decisions, baseline = load_decisions(repo_path), load_baseline(repo_path)`；令 `verdicts = reconcile(facts, undecideds, coverage, decisions=decisions, mismatch_rules=default_mismatch_rules(), reconcile_boundaries=cfg["reconcile_boundaries"])`；令 `current_vars, summary = _current_vars(facts), _summarize(verdicts)`；令 `baseline_diff = diff_inventories(baseline.get("vars", {}), current_vars) if baseline is not None else None`；回傳單行 dict `{"repo": repo_name, "verdicts": verdicts, "coverage": coverage, "summary": summary, "exit_code": compute_exit_code(verdicts, coverage), "stale_decisions": summary["stale_decisions"], "third_party_consumed": sorted(set(third_party)), "baseline_diff": baseline_diff, "vars": current_vars}`。
-- 例子：`analyze_repo("/tmp/r")` → `{"repo": "r", "verdicts": [...], "coverage": {...}, "summary": {...}, "exit_code": 0, "stale_decisions": 0, "third_party_consumed": [], "baseline_diff": None, "vars": {...}}`。
+- 拿到：`repo_path: str`、`mode: str | None = None`
+- 交出：`dict` — 固定 11 個 key：`repo`、`mode`、`verdicts`、`undecided`、`coverage`、`summary`、`exit_code`、`stale_decisions`、`third_party_consumed`、`baseline_diff`、`vars`
+- 要做的事：令 `cfg = load_config(repo_path)`、`eff_mode = cfg["mode"] if mode is None else mode`、`walk = walk_repo(repo_path, exclude_dirs=cfg["exclude_dirs"], exclude_files=cfg["exclude_files"])`、`repo_name = os.path.basename(os.path.abspath(repo_path)) or "repo"`；初始化 `facts, undecideds, partial_parse, third_party = [], [], [], []`；`for f in walk["files"]` 迴圈：令 `r = _scan_file(f, repo_name, cfg)`，`facts.extend(r.get("facts", []))`、`undecideds.extend(r.get("undecided", []))`、`partial_parse.extend(r.get("partial_parse", []))`、`third_party.extend(r.get("third_party_consumed", []))`；令 `coverage = make_coverage(walk["scanned"], walk["excluded"], walk["unsupported"], partial_parse, walk["unreadable"], len(undecideds))`；令 `decisions, baseline = load_decisions(repo_path), load_baseline(repo_path)`；令 `verdicts = reconcile(facts, undecideds, coverage, decisions=decisions, mismatch_rules=default_mismatch_rules(), reconcile_boundaries=cfg["reconcile_boundaries"], mode=eff_mode)`；令 `current_vars, summary = _current_vars(facts), _summarize(verdicts)`；令 `baseline_diff = diff_inventories(baseline.get("vars", {}), current_vars) if baseline is not None else None`；回傳單行 dict `{"repo": repo_name, "mode": eff_mode, "verdicts": verdicts, "undecided": undecideds, "coverage": coverage, "summary": summary, "exit_code": compute_exit_code(verdicts, coverage), "stale_decisions": summary["stale_decisions"], "third_party_consumed": sorted(set(third_party)), "baseline_diff": baseline_diff, "vars": current_vars}`。
+- 例子：`analyze_repo("/tmp/r", None)` → `{"repo": "r", "mode": "service", "verdicts": [...], "undecided": [], "coverage": {...}, "summary": {...}, "exit_code": 0, "stale_decisions": 0, "third_party_consumed": [], "baseline_diff": None, "vars": {...}}`。
 
 ### _format_json
 - 拿到：`report: dict`
@@ -105,7 +105,7 @@ Top-level CLI orchestration for `zunenv`. Parses argv, walks the repo, dispatche
 ### _format_text
 - 拿到：`report: dict`
 - 交出：`str`
-- 要做的事：令 `lines = []`；`lines.append(f"zunenv: {report['repo']} (exit {report['exit_code']})")`；令 `s = report["summary"]`；`lines.append(f"aligned={s['aligned']} drift={s['drift']} undecided={s['undecided']} decided={s['decided']} stale_decisions={s['stale_decisions']}")`；`for v in report["verdicts"]` 迴圈：若 `v.get("verdict") == "aligned"` 則 continue；令 `status = v.get("verdict", "?")`、`fid = v.get("finding_id", "?")`、`var = v.get("var", "?")`、`b = v.get("boundary", "?")`、`reason = v.get("reason", "")`；`lines.append(f"[{status}] {fid} ({var}@{b}) {reason}")`；令 `cov = report["coverage"]`；若 `cov.get("unsupported") or cov.get("unreadable") or cov.get("partial_parse")` 則 `lines.append(f"blind spots: unsupported={len(cov.get('unsupported', []))} unreadable={len(cov.get('unreadable', []))} partial_parse={len(cov.get('partial_parse', []))}")`；回傳 `"\n".join(lines) + "\n"`。
+- 要做的事：令 `lines = []`；`lines.append(f"zunenv: {report['repo']} (exit {report['exit_code']})")`；令 `s = report["summary"]`；`lines.append(f"aligned={s['aligned']} drift={s['drift']} undecided={s['undecided']} decided={s['decided']} stale_decisions={s['stale_decisions']}")`；`for v in report["verdicts"]` 迴圈：若 `v.get("verdict") == "aligned"` 則 continue；令 `status = v.get("verdict", "?")`、`fid = v.get("finding_id", "?")`、`var = v.get("var", "?")`、`b = v.get("boundary", "?")`、`reason = v.get("reason", "")`、`rtag = {True: " (required)", False: " (optional)"}.get(v.get("required"), "")`、`loc = "".join(map(lambda e: f" {e['file']}:{e['line']}", filter(lambda e: "file" in e, v.get("evidence", [])[:1])))`；`lines.append(f"[{status}] {fid} ({var}@{b}){rtag}{loc} {reason}")`；令 `cov = report["coverage"]`、`un = report.get("undecided", [])`；若 `any((cov.get("unsupported"), cov.get("unreadable"), cov.get("partial_parse"), un))` 則 `lines.append(f"blind spots: unsupported={len(cov.get('unsupported', []))} unreadable={len(cov.get('unreadable', []))} partial_parse={len(cov.get('partial_parse', []))} dynamic_or_unresolved={len(un)}")` 並 `lines.extend(map(lambda u: f"  [undecided] {u.get('file', '?')}:{u.get('line', 0)} {u.get('snippet', '')} ({u.get('reason', '')})", un[:10]))`；回傳 `"\n".join(lines) + "\n"`。
 - 例子：`_format_text({"repo": "r", "exit_code": 0, "summary": {"aligned": 1, "drift": 0, "undecided": 0, "decided": 0, "stale_decisions": 0}, "verdicts": [{"verdict": "aligned"}], "coverage": {}})` → `"zunenv: r (exit 0)\naligned=1 drift=0 undecided=0 decided=0 stale_decisions=0\n"`。
 
 ### format_report
@@ -117,25 +117,25 @@ Top-level CLI orchestration for `zunenv`. Parses argv, walks the repo, dispatche
 ### _run_check
 - 拿到：`parsed: dict`
 - 交出：`dict` — `{"exit_code": int, "stdout": str, "stderr": str}`
-- 要做的事：令 `report = analyze_repo(parsed["repo"])`；令 `out = format_report(report, parsed["json"])`；回傳 `{"exit_code": report["exit_code"], "stdout": out, "stderr": ""}`。
+- 要做的事：令 `report = analyze_repo(parsed["repo"], parsed.get("mode"))`；令 `out = format_report(report, parsed["json"])`；回傳 `{"exit_code": report["exit_code"], "stdout": out, "stderr": ""}`。
 - 例子：`_run_check({"repo": "r", "json": False})` → `{"exit_code": 0, "stdout": "zunenv: r (exit 0)\n...", "stderr": ""}`。
 
 ### _run_inventory
 - 拿到：`parsed: dict`
 - 交出：`dict` — `{"exit_code": int, "stdout": str, "stderr": str}`
-- 要做的事：令 `report = analyze_repo(parsed["repo"])`；令 `out = format_report(report, parsed["json"])`；回傳 `{"exit_code": 0, "stdout": out, "stderr": ""}`。
+- 要做的事：令 `report = analyze_repo(parsed["repo"], parsed.get("mode"))`；令 `out = format_report(report, parsed["json"])`；回傳 `{"exit_code": 0, "stdout": out, "stderr": ""}`。
 - 例子：`_run_inventory({"repo": "r", "json": True})` → `{"exit_code": 0, "stdout": '{\n  "repo": "r", ...\n}\n', "stderr": ""}`。
 
 ### _run_scan
 - 拿到：`parsed: dict`
 - 交出：`dict` — `{"exit_code": int, "stdout": str, "stderr": str}`
-- 要做的事：令 `report = analyze_repo(parsed["repo"])`；令 `save_baseline(parsed["repo"], {"vars": report["vars"]})`；若 `parsed["json"]` 則 `out = json.dumps({"saved": True, "vars": report["vars"]}, indent=2, sort_keys=True) + "\n"`；否則 `out = f"zunenv: saved baseline for {report['repo']} ({len(report['vars'])} vars)\n"`；回傳 `{"exit_code": 0, "stdout": out, "stderr": ""}`。
+- 要做的事：令 `report = analyze_repo(parsed["repo"], parsed.get("mode"))`；令 `save_baseline(parsed["repo"], {"vars": report["vars"]})`；若 `parsed["json"]` 則 `out = json.dumps({"saved": True, "vars": report["vars"]}, indent=2, sort_keys=True) + "\n"`；否則 `out = f"zunenv: saved baseline for {report['repo']} ({len(report['vars'])} vars)\n"`；回傳 `{"exit_code": 0, "stdout": out, "stderr": ""}`。
 - 例子：`_run_scan({"repo": "r", "json": False})` → `{"exit_code": 0, "stdout": "zunenv: saved baseline for r (3 vars)\n", "stderr": ""}`。
 
 ### _run_decide
 - 拿到：`parsed: dict`
 - 交出：`dict` — `{"exit_code": int, "stdout": str, "stderr": str}`
-- 要做的事：令 `report = analyze_repo(parsed["repo"])`、`fid = parsed["finding_id"]`、`match = {v.get("finding_id"): v for v in report["verdicts"]}.get(fid)`；若 `match is None` 回傳 `{"exit_code": 2, "stdout": "", "stderr": f"finding not found: {fid}\n"}`；令 `fp = verdict_fingerprint(fid, match.get("evidence", []))`、`dec = make_decision(fid, fp, parsed["status"], parsed["reason"], parsed.get("target_boundary"))`；令 `decisions = [d for d in load_decisions(parsed["repo"]) if d.get("finding_id") != fid] + [dec]`；呼叫 `save_decisions(parsed["repo"], decisions)`；令 `out = json.dumps(dec, indent=2, sort_keys=True) + "\n" if parsed["json"] else f"zunenv: decided {fid} as {parsed['status']}\n"`；回傳 `{"exit_code": 0, "stdout": out, "stderr": ""}`。
+- 要做的事：令 `report = analyze_repo(parsed["repo"], parsed.get("mode"))`、`fid = parsed["finding_id"]`、`match = {v.get("finding_id"): v for v in report["verdicts"]}.get(fid)`；若 `match is None` 回傳 `{"exit_code": 2, "stdout": "", "stderr": f"finding not found: {fid}\n"}`；令 `fp = verdict_fingerprint(fid, match.get("evidence", []))`、`dec = make_decision(fid, fp, parsed["status"], parsed["reason"], parsed.get("target_boundary"))`；令 `decisions = [d for d in load_decisions(parsed["repo"]) if d.get("finding_id") != fid] + [dec]`；呼叫 `save_decisions(parsed["repo"], decisions)`；令 `out = json.dumps(dec, indent=2, sort_keys=True) + "\n" if parsed["json"] else f"zunenv: decided {fid} as {parsed['status']}\n"`；回傳 `{"exit_code": 0, "stdout": out, "stderr": ""}`。
 - 例子：`_run_decide({"repo": "r", "finding_id": "f1", "status": "accepted", "reason": "ok", "target_boundary": None, "json": False})` → `{"exit_code": 0, "stdout": "zunenv: decided f1 as accepted\n", "stderr": ""}`。
 
 ### _run_clear
