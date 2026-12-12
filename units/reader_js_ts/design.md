@@ -49,8 +49,8 @@ Every "undecided" dict produced by `make_undecided(...)` (imported from `model`)
 ### scan_js_line
 - 拿到：rel_path: str, line_no: int, stripped: str, base_boundary: str, extra_external: list[str] | None
 - 交出：tuple[list[dict], list[dict]] — `(facts, undecided)`. Each fact dict has keys `var`, `boundary`, `role`, `file`, `line`, `snippet`, `fingerprint`, `required`, `default`, `service`, `is_override`, `source_rule`. Each undecided dict has keys `kind`, `boundary`, `file`, `line`, `snippet`, `fingerprint`, `reason`.
-- 要做的事：facts = extract_dot_and_bracket_facts(rel_path, line_no, stripped, base_boundary, extra_external); facts.extend(extract_destructuring_facts(rel_path, line_no, stripped, base_boundary, extra_external)); undecided = extract_dynamic_bracket_undecided(rel_path, line_no, stripped, base_boundary); return (facts, undecided)
-- 例子：scan_js_line("a.js", 1, "const x = process.env.FOO;", "app_runtime", None) → ([fact with var="FOO"], [])
+- 要做的事：facts = extract_dot_and_bracket_facts(rel_path, line_no, stripped, base_boundary, extra_external); facts.extend(extract_destructuring_facts(rel_path, line_no, stripped, base_boundary, extra_external)); undecided = extract_dynamic_bracket_undecided(rel_path, line_no, stripped, base_boundary); code_part = stripped.split("//", 1)[0]; if (not facts, not undecided, bool(re.search(r"(?<!\.\.\.)\b(?:process\.env|import\.meta\.env)\b", code_part))) == (True, True, True): undecided.append(make_undecided("indirect_js_env", base_boundary, rel_path, line_no, stripped, reason="indirect or aliased env object reference")); return (facts, undecided)
+- 例子：scan_js_line("a.js", 1, "const x = process.env.FOO;", "app_runtime", None) → ([fact with var="FOO"], []); scan_js_line("a.js", 1, "const env = process.env;", "app_runtime", None) → ([], [undecided with kind="indirect_js_env"])
 
 ### scan_js_ts
 - 拿到：rel_path: str, text: str, base_boundary: str = "app_runtime", extra_external: list[str] | None = None

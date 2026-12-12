@@ -838,6 +838,82 @@
     ],
     "partial_parse": []
    }
+  },
+  {
+   "名字": "indirect_os_environ_alias_read",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "app.py",
+    "import os\nenv = os.environ\nt = env[\"APP_TOKEN\"]\n",
+    "app_runtime",
+    null
+   ],
+   "預期": {
+    "facts": [
+     {
+      "var": "APP_TOKEN",
+      "boundary": "app_runtime",
+      "role": "read",
+      "file": "app.py",
+      "line": 3,
+      "snippet": "t = env[\"APP_TOKEN\"]",
+      "fingerprint": "32171449e9fd",
+      "required": true,
+      "default": null,
+      "service": null,
+      "is_override": false,
+      "source_rule": "os.environ[]"
+     }
+    ],
+    "undecided": [],
+    "partial_parse": []
+   }
+  },
+  {
+   "名字": "getattr_os_getenv_undecided",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "app.py",
+    "import os\nt = getattr(os, \"getenv\")(\"APP_TOKEN\")\n",
+    "app_runtime",
+    null
+   ],
+   "預期": {
+    "facts": [],
+    "undecided": [
+     {
+      "kind": "unresolved_os.environ.getattr",
+      "boundary": "app_runtime",
+      "file": "app.py",
+      "line": 2,
+      "snippet": "t = getattr(os, \"getenv\")(\"APP_TOKEN\")",
+      "fingerprint": "98ede1230b6e",
+      "reason": "unrecognized env lookup"
+     }
+    ],
+    "partial_parse": []
+   }
+  },
+  {
+   "名字": "getattr_os_o_binary_ignored",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "app.py",
+    "import os\nf = getattr(os, \"O_BINARY\", 0)\n",
+    "app_runtime",
+    null
+   ],
+   "預期": {
+    "facts": [],
+    "undecided": [],
+    "partial_parse": []
+   }
   }
  ]
 }

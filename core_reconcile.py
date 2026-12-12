@@ -253,7 +253,7 @@ def reconcile(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_
 def compute_exit_code(verdicts, coverage):
     if (is_dict_list(verdicts), isinstance(coverage, dict)) != (True, True):
         raise ValueError("invalid inputs")
-    if any((coverage.get("unreadable_count", 0) != 0, coverage.get("undecided_count", 0) != 0)):
+    if any((coverage.get("unreadable_count", 0) != 0, coverage.get("undecided_count", 0) != 0, coverage.get("unsupported_count", 0) != 0, coverage.get("partial_parse_count", 0) != 0)):
         return 1
     for v in verdicts:
         d = v.get("decision")

@@ -220,6 +220,38 @@
     }
    ],
    "預期": 1
+  },
+  {
+   "名字": "unsupported_count_nonzero_returns_1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {
+     "unreadable_count": 0,
+     "undecided_count": 0,
+     "unsupported_count": 1,
+     "partial_parse_count": 0
+    }
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "partial_parse_count_nonzero_returns_1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {
+     "unreadable_count": 0,
+     "undecided_count": 0,
+     "unsupported_count": 0,
+     "partial_parse_count": 1
+    }
+   ],
+   "預期": 1
   }
  ]
 }

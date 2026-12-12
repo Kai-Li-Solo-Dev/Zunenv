@@ -315,6 +315,44 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(v_lib[("app_runtime", "OPT_TIMEOUT")], "aligned")
         self.assertEqual(v_lib[("app_runtime", "REQ_SECRET")], "missing_declaration")
 
+    def test_indirect_env_refs_getattr_and_unsupported_shell_fail_closed(self):
+        # 1. Python local alias: env = os.environ; env["APP_TOKEN"] -> missing_declaration
+        self._write("a.py", "import os\nenv = os.environ\ntok = env['APP_TOKEN']\n")
+        rep1 = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        v1 = {(x["boundary"], x["var"]): x["verdict"] for x in rep1["verdicts"]}
+        self.assertEqual(rep1["exit_code"], 1)
+        self.assertEqual(v1[("app_runtime", "APP_TOKEN")], "missing_declaration")
+
+        # 2. Python getattr(os, "getenv") -> undecided; getattr(os, "O_BINARY", 0) -> clean
+        shutil.rmtree(self.tmp)
+        self.tmp = tempfile.mkdtemp(prefix="zunenv_ci_")
+        self._write("b.py", "import os\nx = getattr(os, 'O_BINARY', 0)\n")
+        rep_clean = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep_clean["exit_code"], 0)
+        self._write("b.py", "import os\nx = getattr(os, 'getenv')('APP_TOKEN')\n")
+        rep_ga = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep_ga["exit_code"], 1)
+        self.assertGreaterEqual(len(rep_ga["undecided"]), 1)
+
+        # 3. JS indirect alias const env = process.env -> undecided; spread { ...process.env } -> clean
+        shutil.rmtree(self.tmp)
+        self.tmp = tempfile.mkdtemp(prefix="zunenv_ci_")
+        self._write("s.js", "const e = { ...process.env, CHILD: '1' };\n")
+        rep_sp = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep_sp["exit_code"], 0)
+        self._write("s.js", "const env = process.env;\nconsole.log(env.APP_TOKEN);\n")
+        rep_js = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep_js["exit_code"], 1)
+        self.assertEqual(rep_js["undecided"][0]["kind"], "indirect_js_env")
+
+        # 4. Unsupported shell script alone must fail closed (exit 1)
+        shutil.rmtree(self.tmp)
+        self.tmp = tempfile.mkdtemp(prefix="zunenv_ci_")
+        self._write("deploy.sh", '#!/bin/sh\necho "$APP_TOKEN"\n')
+        rep_sh = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep_sh["coverage"]["unsupported_count"], 1)
+        self.assertEqual(rep_sh["exit_code"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

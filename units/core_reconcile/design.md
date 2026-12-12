@@ -278,7 +278,7 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 - 交出：`int` (0 or 1)
 - 要做的事：
   - `if (is_dict_list(verdicts), isinstance(coverage, dict)) != (True, True): raise ValueError("invalid inputs")`.
-  - `if any((coverage.get("unreadable_count", 0) != 0, coverage.get("undecided_count", 0) != 0)): return 1`.
+  - `if any((coverage.get("unreadable_count", 0) != 0, coverage.get("undecided_count", 0) != 0, coverage.get("unsupported_count", 0) != 0, coverage.get("partial_parse_count", 0) != 0)): return 1`.
   - Loop `for v in verdicts:`:
     - `d = v.get("decision")`.
     - `active = isinstance(d, dict) and d.get("state") == "active"`.
