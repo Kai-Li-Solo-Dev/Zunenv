@@ -1,0 +1,73 @@
+name: 'Zunenv Env Var Check'
+description: 'Deterministic, zero-LLM, boundary-aware static checker for environment variables and deployment config.'
+author: 'Kai-Li-Solo-Dev'
+
+branding:
+  icon: 'shield'
+  color: 'green'
+
+inputs:
+  path:
+    description: 'Repository or directory path to check.'
+    required: false
+    default: '.'
+  mode:
+    description: 'Optional mode override: service, cli, or library.'
+    required: false
+    default: ''
+  json:
+    description: 'Emit structured JSON output (true or false).'
+    required: false
+    default: 'false'
+  python-version:
+    description: 'Python version to set up (requires >= 3.11).'
+    required: false
+    default: '3.12'
+  version:
+    description: 'Optional zunenv PyPI version to install. Defaults to running the pinned action ref directly.'
+    required: false
+    default: ''
+  args:
+    description: 'Additional CLI arguments passed to zunenv check.'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run zunenv check
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_JSON: ${{ inputs.json }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_ARGS: ${{ inputs.args }}
+      run: |
+        set -euo pipefail
+
+        if [ -n "${INPUT_VERSION}" ]; then
+          python -m pip install --quiet --no-deps "zunenv==${INPUT_VERSION#v}"
+          CMD=(zunenv check "${INPUT_PATH}")
+        else
+          export PYTHONPATH="${GITHUB_ACTION_PATH}${PYTHONPATH:+:${PYTHONPATH}}"
+          CMD=(python -m zunenv check "${INPUT_PATH}")
+        fi
+
+        if [ -n "${INPUT_MODE}" ]; then
+          CMD+=("--mode" "${INPUT_MODE}")
+        fi
+        if [ "${INPUT_JSON}" = "true" ]; then
+          CMD+=("--json")
+        fi
+        if [ -n "${INPUT_ARGS}" ]; then
+          read -r -a EXTRA_ARGS <<< "${INPUT_ARGS}"
+          CMD+=("${EXTRA_ARGS[@]}")
+        fi
+
+        "${CMD[@]}"
