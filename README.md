@@ -61,6 +61,14 @@ extra_external = ["MY_HOST_VAR"]
 | `expressjs/express` | `library` | 147 | 126 ms | `exit 0` (3 aligned, 0 drift) |
 | `BurntSushi/ripgrep` | `cli` | 108 | 107 ms | 27 aligned, 0 drift |
 
+## Architecture
+
+Two-layer design across 9 pure units (see [structure_map.md](structure_map.md)):
+
+- **Fixed Core (`model.py`, `rules_default.py`, `core_reconcile.py`)** — MECE verdicts, boundary mismatch & default-conflict rules, fail-closed exit code, fingerprint-validated human decisions, and baseline diffing.
+- **Readers (`reader_python.py`, `reader_js_ts.py`, `reader_rust.py`, `reader_config.py`)** — zero-I/O extractors for Python AST, JS/TS, Rust, `.env`, `Dockerfile`, `compose*.yml`, and GitHub Actions.
+- **Store & CLI (`store.py`, `cli.py`, `zunenv/`)** — deterministic repo walker, config/ledger persistence, text/JSON reporter, and isolated PyPI package entrypoint.
+
 ## License
 
 Apache-2.0 — see [LICENSE](LICENSE). Built with [Zunft](https://github.com/Kai-Li-Solo-Dev/Zunft).
