@@ -4,10 +4,10 @@ Deterministic, zero-LLM, boundary-aware static checker for environment variables
 
 ## What It Checks
 
-- **Python** (`ast`): `os.getenv`, `os.environ.get`/`pop`, `os.environ[...]` (distinguishing reads from writes), and Pydantic `BaseSettings` (`env_prefix`, `Field(...)`, aliases, `env_nested_delimiter`).
+- **Python** (`ast`): `os.getenv`, `os.environ.get`/`pop`/`setdefault`, `"VAR" in os.environ`, `os.environ[...]` (distinguishing reads from writes, resolving `from os import ...` and `import os as ...` aliases, with no-false-clean fallback on unrecognized `getenv`/`environ` calls), and Pydantic `BaseSettings` (`env_prefix`, `Field(...)`, string & non-string aliases, `env_nested_delimiter`).
 - **JS/TS**: `process.env` and `import.meta.env` dot access, literal bracket access, destructuring, writes, and dynamic bracket access.
 - **Rust**: `env::var` / `std::env::var_os`, `env!` / `option_env!`, and dynamic calls.
-- **Config**: `.env*`, `Dockerfile*`, `compose*.yml` / `compose*.yaml` (with third-party service separation and YAML anchor/merge blind-spot reporting), and `.github/workflows/*.yml`.
+- **Config**: `.env*`, `Dockerfile*` (`ENV`/`ARG` + `RUN` consumption & cross-config default conflict checks), `compose*.yml` / `compose*.yaml` (with third-party service separation and YAML anchor/merge blind-spot reporting), and `.github/workflows/*.yml` (`${{ secrets|vars|env.* }}` + workflow/job/step `env:` blocks).
 
 ## Core Guarantees
 

@@ -68,7 +68,14 @@ Descriptor formats:
 ### _extract_call
 - 拿到：desc: dict, rel_path: str, base_boundary: str, extra_external: list[str] | None
 - 交出：dict with keys `"facts"`: list[dict], `"undecided"`: list[dict] (Fact keys: `var`, `boundary`, `role`, `file`, `line`, `snippet`, `fingerprint`, `required`, `default`, `service`, `is_override`, `source_rule`; Undecided keys: `kind`, `boundary`, `file`, `line`, `snippet`, `fingerprint`, `reason`.)
-- 要做的事：compute `name = _call_name(desc.get("func", {}))`; if `name` not in `("os.getenv","os.environ.get","os.environ.pop")` return `{"facts":[],"undecided":[]}`; get `args = desc.get("args", [])`; if `not args` return `{"facts":[],"undecided":[]}`; compute `var = _literal_str(args[0])`, `snippet = desc.get("snippet","")`, `line = desc.get("lineno",0)`; if `var is None` return `{"facts":[],"undecided":[make_undecided(f"dynamic_{name}", base_boundary, rel_path, line, snippet, reason="non-literal env var name")]}`; if `not is_valid_env_name(var)` return `{"facts":[],"undecided":[]}`; compute `default = _default_from_args(args)`, `boundary = _base_for(var, base_boundary, extra_external)`; return `{"facts":[make_fact(var, boundary, "read", rel_path, line, snippet, required=False, default=default, source_rule=name)],"undecided":[]}` (keep each return on one line).
+- 要做的事：
+  - `name = _call_name(desc.get("func", {}))`; `line = desc.get("lineno", 0)`; `snippet = desc.get("snippet", "")`.
+  - `supported = ("os.getenv", "os.environ.get", "os.environ.pop", "os.environ.setdefault", "os.environ.__contains__")`.
+  - If `name not in supported`: return `_unresolved_env_call(name, base_boundary, rel_path, line, snippet)` (imported helper in `import.txt` that emits `unresolved_{name}` undecided when `name` contains `getenv`/`environ` and `line >= 1`, else empty).
+  - `args = desc.get("args", [])`; if `not args`: return `{"facts": [], "undecided": []}`.
+  - `var = _literal_str(args[0])`; if `var is None`: return `{"facts": [], "undecided": [make_undecided(f"dynamic_{name}", base_boundary, rel_path, line, snippet, reason="non-literal env var name")]}`.
+  - If `not is_valid_env_name(var)`: return `{"facts": [], "undecided": []}`.
+  - `default = _default_from_args(args)`; `boundary = _base_for(var, base_boundary, extra_external)`; return `{"facts": [make_fact(var, boundary, "read", rel_path, line, snippet, required=False, default=default, source_rule=name)], "undecided": []}` (keep each return on one line).
 - 例子：`_extract_call({"kind":"call","func":{"kind":"attr","value":{"kind":"name","id":"os"},"attr":"getenv"},"args":[{"kind":"const","value":"FOO"}],"kwargs":{},"lineno":3,"snippet":"os.getenv('FOO')"}, "app.py", "app_runtime", None)` -> `{"facts":[make_fact("FOO","app_runtime","read","app.py",3,"os.getenv('FOO')",required=False,default=None,source_rule="os.getenv")],"undecided":[]}`; `_extract_call({"kind":"call","func":{"kind":"attr","value":{"kind":"name","id":"os"},"attr":"getenv"},"args":[{"kind":"name","id":"key"}],"kwargs":{},"lineno":4,"snippet":"os.getenv(key)"}, "app.py", "app_runtime", None)` -> `{"facts":[],"undecided":[make_undecided("dynamic_os.getenv","app_runtime","app.py",4,"os.getenv(key)",reason="non-literal env var name")]}`.
 
 ### _extract_subscript
@@ -183,15 +190,17 @@ Descriptor formats:
 - 拿到：stmt: dict, prefix: str, snippet: str, rel_path: str, base_boundary: str, extra_external: list[str] | None
 - 交出：dict with keys `"facts"`: list[dict], `"undecided"`: list[dict] (Fact keys: `var`, `boundary`, `role`, `file`, `line`, `snippet`, `fingerprint`, `required`, `default`, `service`, `is_override`, `source_rule`; Undecided keys: `kind`, `boundary`, `file`, `line`, `snippet`, `fingerprint`, `reason`.)
 - 要做的事：
-  - `name = stmt.get("target", {}).get("id", "")`; `env_name = (prefix + name).upper()`.
-  - `value = stmt.get("value")`; `line = stmt.get("lineno", 0)`; `undecided = []`.
-  - If `value is None`: `required = True`, `default = None`.
-  - Elif `value.get("kind") == "const"`: `required = False`, `default = None if value.get("value") is None else str(value.get("value"))`.
-  - Elif `_is_field_call(value)`: `required = _field_call_required(value)`, `default = _field_default(value)`; if `_field_has_alias(value)` append `make_undecided("pydantic_field_alias", base_boundary, rel_path, line, snippet, reason="field alias")`.
-  - Else: `required = False`, `default = None`.
+  - `name = stmt.get("target", {}).get("id", "")`; `env_name = (prefix + name).upper()`; `value = stmt.get("value")`; `line = stmt.get("lineno", 0)`.
+  - `required, default = False, None`.
+  - If `value is None`: `required = True`.
+  - Elif `value.get("kind") == "const"`: `default = None if value.get("value") is None else str(value.get("value"))`.
+  - Elif `_is_field_call(value)`:
+    - `required, default = _field_call_required(value), _field_default(value)`.
+    - `env_name = _resolve_field_alias(value, env_name)` (imported helper in `import.txt`: returns `env_name` if no alias, the valid literal string alias if present, or `None` for non-string/invalid alias).
+    - If `env_name is None`: return `{"facts": [], "undecided": [make_undecided("pydantic_field_alias", base_boundary, rel_path, line, snippet, reason="field alias")]}`.
   - `boundary = _base_for(env_name, base_boundary, extra_external)`.
-  - Return `{"facts":[make_fact(env_name, boundary, "read", rel_path, line, snippet, required=required, default=default, source_rule="pydantic_base_settings")],"undecided":undecided}`.
-- 例子：`_field_fact({"kind":"annassign","target":{"kind":"name","id":"db_url"},"annotation":"str","value":None,"lineno":10}, "APP_", "db_url: str", "app.py", "app_runtime", None)` -> `{"facts":[make_fact("APP_DB_URL","app_runtime","read","app.py",10,"db_url: str",required=True,default=None,source_rule="pydantic_base_settings")],"undecided":[]}`; `_field_fact({"kind":"annassign","target":{"kind":"name","id":"port"},"annotation":"int","value":{"kind":"call","func":{"kind":"name","id":"Field"},"args":[{"kind":"ellipsis"}],"kwargs":{"alias":{"kind":"const","value":"PORT_X"}}},"lineno":11}, "", "port: int = Field(..., alias='PORT_X')", "app.py", "app_runtime", None)` -> `{"facts":[make_fact("PORT","app_runtime","read","app.py",11,"port: int = Field(..., alias='PORT_X')",required=True,default=None,source_rule="pydantic_base_settings")],"undecided":[make_undecided("pydantic_field_alias","app_runtime","app.py",11,"port: int = Field(..., alias='PORT_X')",reason="field alias")]}`.
+  - Return `{"facts": [make_fact(env_name, boundary, "read", rel_path, line, snippet, required=required, default=default, source_rule="pydantic_base_settings")], "undecided": []}` (keep each return on one line).
+- 例子：`_field_fact({"kind":"annassign","target":{"kind":"name","id":"db_url"},"annotation":"str","value":None,"lineno":10}, "APP_", "db_url: str", "app.py", "app_runtime", None)` -> `{"facts":[make_fact("APP_DB_URL","app_runtime","read","app.py",10,"db_url: str",required=True,default=None,source_rule="pydantic_base_settings")],"undecided":[]}`; `_field_fact({"kind":"annassign","target":{"kind":"name","id":"port"},"annotation":"int","value":{"kind":"call","func":{"kind":"name","id":"Field"},"args":[{"kind":"ellipsis"}],"kwargs":{"alias":{"kind":"const","value":"PORT_X"}}},"lineno":11}, "SVC_", "port: int = Field(..., alias='PORT_X')", "app.py", "app_runtime", None)` -> `{"facts":[make_fact("PORT_X","app_runtime","read","app.py",11,"port: int = Field(..., alias='PORT_X')",required=True,default=None,source_rule="pydantic_base_settings")],"undecided":[]}`.
 
 ### _extract_class
 - 拿到：cls: dict, rel_path: str, base_boundary: str, extra_external: list[str] | None, text: str
@@ -235,7 +244,7 @@ Descriptor formats:
 - 要做的事：
   - `_validate_args(rel_path, text, base_boundary, extra_external)`.
   - `try: tree = ast.parse(text)`; on `SyntaxError`: return `{"facts":[], "undecided":[make_undecided("python_syntax_error", base_boundary, rel_path, 1, "SyntaxError", reason="failed to parse Python AST")], "partial_parse":[{"path": rel_path.strip(), "reason": "python_syntax_error"}]}`.
-  - `calls, subs, classes = _ast_extract_all(tree, text)` (imported helper converts AST nodes to plain descriptor dicts).
+  - `calls, subs, classes = _ast_extract_all(tree, text)` (imported helper in `import.txt` resolves `from os import getenv, environ` / `import os as o` aliases to canonical `os.getenv`/`os.environ`, maps `"X" in os.environ` to `os.environ.__contains__`, and converts AST nodes to plain descriptor dicts).
   - `r1 = _collect(calls, "call", text, rel_path, base_boundary, extra_external)`; `r2 = _collect(subs, "subscript", text, rel_path, base_boundary, extra_external)`; `r3 = _collect(classes, "class", text, rel_path, base_boundary, extra_external)`.
   - `facts = sorted(r1["facts"] + r2["facts"] + r3["facts"], key=lambda f: (f.get("line", 0), f.get("var", "")))`.
   - `undecided = sorted(r1["undecided"] + r2["undecided"] + r3["undecided"], key=lambda u: (u.get("line", 0), u.get("kind", "")))`.

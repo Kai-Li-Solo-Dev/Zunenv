@@ -544,3 +544,42 @@ except ModuleNotFoundError:
             "public_boundaries": ["frontend_build"],
             "secret_substrings": list(SECRET_SUBSTRINGS),
         }
+
+
+def _dockerfile_run_reads(text):
+    arg_vars = set(re.findall(r"(?m)^\s*ARG\s+([A-Z][A-Z0-9_]*)", text))
+    if not arg_vars:
+        return []
+    out = []
+    ref_pat = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\}?")
+    for idx, line in enumerate(text.split("\n"), 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if re.match(r"^(?:ENV|ARG)\s+", stripped):
+            continue
+        for var in ref_pat.findall(stripped):
+            if var in arg_vars:
+                out.append((idx, var, stripped))
+    return out
+
+
+def _ci_env_entries(text):
+    out = []
+    env_indent = None
+    kv_pat = re.compile(r"^([A-Z][A-Z0-9_]*)\s*:")
+    for idx, line in enumerate(text.split("\n"), 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if env_indent is not None and indent <= env_indent:
+            env_indent = None
+        if re.match(r"^(?:-\s+)?env\s*:\s*$", stripped):
+            env_indent = indent
+            continue
+        if env_indent is not None:
+            m = kv_pat.match(stripped)
+            if m:
+                out.append((idx, m.group(1), stripped))
+    return out

@@ -306,6 +306,51 @@
    "預期": {
     "丟出": "ValueError"
    }
+  },
+  {
+   "名字": "arg_consumed_in_run",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "Dockerfile",
+    "FROM python\nARG BUILD_X\nRUN echo $BUILD_X\n",
+    null
+   ],
+   "預期": {
+    "facts": [
+     {
+      "var": "BUILD_X",
+      "boundary": "container_build",
+      "role": "declare",
+      "file": "Dockerfile",
+      "line": 2,
+      "snippet": "ARG BUILD_X",
+      "fingerprint": "9d5b4126425b",
+      "required": null,
+      "default": null,
+      "service": null,
+      "is_override": false,
+      "source_rule": "dockerfile_ARG"
+     },
+     {
+      "var": "BUILD_X",
+      "boundary": "container_build",
+      "role": "read",
+      "file": "Dockerfile",
+      "line": 3,
+      "snippet": "RUN echo $BUILD_X",
+      "fingerprint": "64bf8857da10",
+      "required": false,
+      "default": null,
+      "service": null,
+      "is_override": false,
+      "source_rule": "dockerfile_RUN"
+     }
+    ],
+    "undecided": [],
+    "partial_parse": []
+   }
   }
  ]
 }

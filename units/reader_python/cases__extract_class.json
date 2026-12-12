@@ -238,7 +238,7 @@
    }
   },
   {
-   "名字": "Field alias 產生 undecided",
+   "名字": "Field alias 產生 direct",
    "reqs": [
     4
    ],
@@ -288,8 +288,8 @@
    "預期": {
     "facts": [
      {
-      "var": "PORT",
-      "boundary": "os_builtin",
+      "var": "PORT_X",
+      "boundary": "app_runtime",
       "role": "read",
       "file": "app.py",
       "line": 2,
@@ -302,17 +302,7 @@
       "source_rule": "pydantic_base_settings"
      }
     ],
-    "undecided": [
-     {
-      "kind": "pydantic_field_alias",
-      "boundary": "app_runtime",
-      "file": "app.py",
-      "line": 2,
-      "snippet": "port: int = Field(..., alias='PORT_X')",
-      "fingerprint": "48e3fcda1e96",
-      "reason": "field alias"
-     }
-    ]
+    "undecided": []
    }
   },
   {

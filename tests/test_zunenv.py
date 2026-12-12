@@ -60,7 +60,7 @@ class ZunenvE2ETest(unittest.TestCase):
             "  web:\n"
             "    build: .\n"
             "    environment:\n"
-            "      - APP_DB_URL=postgres://db/app\n",
+            "      - APP_DB_URL=postgres://localhost/db\n",
         )
         self._write(
             ".github/workflows/ci.yml",
@@ -133,6 +133,66 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(rep2["summary"]["decided"], 1)
         self.assertEqual(rep2["summary"]["stale_decisions"], 1)
         self.assertEqual(rep2["stale_decisions"], 1)
+
+    def test_python_imports_setdefault_in_and_unresolved_fallback(self):
+        self._write(
+            "app.py",
+            "from os import getenv, environ\n"
+            "import os as o\n"
+            "a = getenv('FROM_GETENV')\n"
+            "b = environ['FROM_ENVIRON']\n"
+            "c = o.getenv('ALIASED_OS')\n"
+            "d = o.environ.setdefault('SET_DEF', '1')\n"
+            "e = 'IN_ENV' in o.environ\n",
+        )
+        self._write(".env", "SET_DEF=1\nIN_ENV=1\n")
+        rep = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        v = {(x["boundary"], x["var"]): x["verdict"] for x in rep["verdicts"]}
+        self.assertEqual(rep["exit_code"], 1)
+        self.assertEqual(v[("app_runtime", "FROM_GETENV")], "missing_declaration")
+        self.assertEqual(v[("app_runtime", "FROM_ENVIRON")], "missing_declaration")
+        self.assertEqual(v[("app_runtime", "ALIASED_OS")], "missing_declaration")
+        self.assertEqual(v[("app_runtime", "SET_DEF")], "aligned")
+        self.assertEqual(v[("app_runtime", "IN_ENV")], "aligned")
+
+    def test_os_builtin_pydantic_alias_and_unused_isolation(self):
+        self._write(
+            "app.py",
+            "import os\n"
+            "from pydantic import Field\n"
+            "from pydantic_settings import BaseSettings, SettingsConfigDict\n"
+            "p = os.environ['PATH']\n"
+            "class S(BaseSettings):\n"
+            "    model_config = SettingsConfigDict(env_prefix='SVC_')\n"
+            "    token: str = Field(alias='RAW_TOKEN')\n",
+        )
+        self._write(".env", "RAW_TOKEN=t\nORPHAN=1\n")
+        rep = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        v = {(x["boundary"], x["var"]): x["verdict"] for x in rep["verdicts"]}
+        self.assertEqual(v[("os_builtin", "PATH")], "aligned")
+        self.assertEqual(v[("app_runtime", "RAW_TOKEN")], "aligned")
+        self.assertNotIn(("app_runtime", "SVC_TOKEN"), v)
+        self.assertEqual(v[("app_runtime", "ORPHAN")], "unused_declaration")
+
+    def test_dockerfile_arg_ci_env_config_conflict_and_inventory(self):
+        self._write("app.py", "import os\nm = os.environ['APP_MODE']\n")
+        self._write(".env", "APP_MODE=dev\nNEXT_PUBLIC_SECRET_KEY=k\n")
+        self._write("web/main.ts", "const k = process.env.NEXT_PUBLIC_SECRET_KEY;\n")
+        self._write("Dockerfile", "FROM python\nARG BUILD_X\nRUN echo $BUILD_X\nENV APP_MODE=prod\n")
+        self._write(
+            ".github/workflows/ci.yml",
+            "on: push\njobs:\n  t:\n    env:\n      CI_ONLY: 1\n    steps:\n      - run: pytest\n        env:\n          STEP_VAR: ${{ secrets.STEP_VAR }}\n",
+        )
+        rep = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        v = {(x["boundary"], x["var"]): x["verdict"] for x in rep["verdicts"]}
+        self.assertEqual(v[("container_build", "BUILD_X")], "aligned")
+        self.assertEqual(v[("ci", "CI_ONLY")], "aligned")
+        self.assertEqual(v[("ci", "STEP_VAR")], "aligned")
+        self.assertEqual(v[("app_runtime", "APP_MODE")], "default_conflict")
+        self.assertEqual(v[("frontend_build", "NEXT_PUBLIC_SECRET_KEY")], "boundary_mismatch")
+
+        inv = cli.run_cli(["inventory", self.tmp, "--json"])
+        self.assertEqual(inv["exit_code"], 0)
 
 
 if __name__ == "__main__":

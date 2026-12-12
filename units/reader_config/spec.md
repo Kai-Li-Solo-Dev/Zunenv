@@ -16,10 +16,12 @@ Pure configuration & deployment file reader for `zunenv` (zero I/O, zero LLM, Py
 2. **`Dockerfile*` reader (`scan_dockerfile`)**:
    - Signature: `scan_dockerfile(rel_path: str, text: str, extra_external: list[str] | None = None) -> dict`.
    - Raise `ValueError` on invalid types/empty `rel_path`.
-   - For each line matching `^(ENV|ARG)\s+([A-Z][A-Z0-9_]*)(?:=(.*)|\s+(.*))?$`:
+   - For each line matching `^(ENV|ARG)\s+([A-Z][A-Z0-9_]*)(?:[=\s]+(.*))?$`:
      - Value stripped of quotes; `default = None` if empty or contains `"$"` else value.
      - `boundary = "os_builtin"` if `is_builtin_var(var, extra_external)` else (`"frontend_build"` if `is_frontend_var(var)` else (`"container_build"` if `kw == "ARG"` else `"app_runtime"`)).
      - Emit `make_fact(var, boundary, "declare", rel_path, idx, stripped, default=default, source_rule=f"dockerfile_{kw}")`.
+   - For each subsequent `RUN` line referencing `$VAR` or `${VAR}` where `VAR` was declared by an `ARG` in the same Dockerfile:
+     - Emit `make_fact(var, _dockerfile_boundary(var, "ARG", extra_external), "read", rel_path, idx, stripped, required=False, source_rule="dockerfile_RUN")`.
    - Return `{"facts": list[dict], "undecided": [], "partial_parse": []}`.
 
 3. **`compose*.yml` reader (`scan_compose`)**:
@@ -36,8 +38,9 @@ Pure configuration & deployment file reader for `zunenv` (zero I/O, zero LLM, Py
    - Signature: `scan_ci(rel_path: str, text: str, extra_external: list[str] | None = None) -> dict`.
    - Raise `ValueError` on invalid types/empty `rel_path`.
    - Extract `${{\s*(?:secrets|vars|env)\.([A-Z][A-Z0-9_]*)\s*}}`; `boundary = "os_builtin"` if `is_builtin_var(var, extra_external)` else `"ci"`; emit `make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci")`.
+   - Also parse workflow, job, and step `env:` YAML mapping blocks (`KEY: value` indented under `env:`): for each valid env var key `KEY`, emit both `declare` and `read` (`required=False`, `source_rule="ci_env"`) under `boundary = "os_builtin"` if `is_builtin_var(var, extra_external)` else `"ci"`, since CI `env:` entries are consumed by the executed step/job commands.
    - Return `{"facts": list[dict], "undecided": [], "partial_parse": []}`.
 
 ## Scope & Boundaries
 - Pure logic only: no disk I/O, no subprocess, no network calls.
-- Depends ONLY on Python stdlib (`re`), `model`, and `rules_default`.
+- Depends ONLY on Python stdlib (`re`), `model`, and `rules_default` (plus internal pre-provided text/validation helpers in `import.txt`).

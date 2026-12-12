@@ -141,19 +141,19 @@ def _case_both(var, boundary, reads, decls):
     r_defs = set(map(lambda r: r.get("default"), reads)) - {None}
     non_ov = list(filter(lambda d: not d.get("is_override"), decls))
     d_defs = set(map(lambda d: d.get("default"), non_ov)) - {None}
-    if r_defs and d_defs and r_defs.isdisjoint(d_defs):
+    if all((r_defs, d_defs, r_defs.isdisjoint(d_defs))):
         return make_verdict(var, boundary, "default_conflict", [reads[0], non_ov[0]], "core.default_conflict")
+    if len(d_defs) > 1:
+        return make_verdict(var, boundary, "default_conflict", non_ov[:2], "core.default_conflict")
     return make_verdict(var, boundary, "aligned", [reads[0], decls[0]], "core.aligned")
 
 
 def _case_reads_only(var, boundary, reads):
-    if any(r.get("required") is True for r in reads):
-        req = True
-    elif all(r.get("required") is False for r in reads):
-        req = False
-    else:
-        req = None
     sorted_reads = sorted(reads, key=lambda r: (r["file"], r["line"]))
+    if boundary == "os_builtin":
+        return make_verdict(var, boundary, "aligned", sorted_reads, "core.os_builtin_implicit")
+    reqs = set(map(lambda r: r.get("required"), reads))
+    req = True if True in reqs else (False if reqs == {False} else None)
     return make_verdict(var, boundary, "missing_declaration", sorted_reads, "core.missing_declaration", required=req)
 
 
@@ -226,7 +226,7 @@ def _cross_boundary_mismatches(facts, mismatch_rules):
     return a + c
 
 
-def reconcile(facts, undecideds, coverage, decisions=None, mismatch_rules=None, reconcile_boundaries=None):
+def reconcile(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries):
     _validate_reconcile_inputs(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries)
     blind = _has_repo_blind_spot(coverage)
     b_set = set(_target_boundaries(facts, undecideds, reconcile_boundaries))

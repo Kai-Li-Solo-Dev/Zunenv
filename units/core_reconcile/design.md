@@ -134,10 +134,12 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
   - `r_defs = set(map(lambda r: r.get("default"), reads)) - {None}`.
   - `non_ov = list(filter(lambda d: not d.get("is_override"), decls))`.
   - `d_defs = set(map(lambda d: d.get("default"), non_ov)) - {None}`.
-  - If `r_defs and d_defs and r_defs.isdisjoint(d_defs)`: return `make_verdict(var, boundary, "default_conflict", [reads[0], non_ov[0]], "core.default_conflict")`.
+  - If `all((r_defs, d_defs, r_defs.isdisjoint(d_defs)))`: return `make_verdict(var, boundary, "default_conflict", [reads[0], non_ov[0]], "core.default_conflict")`.
+  - If `len(d_defs) > 1`: return `make_verdict(var, boundary, "default_conflict", non_ov[:2], "core.default_conflict")`.
   - Return `make_verdict(var, boundary, "aligned", [reads[0], decls[0]], "core.aligned")`.
 - 例子：
   - reads `[{"default":"a"}]`, decls `[{"default":"b","is_override":False}]` → `default_conflict`.
+  - reads `[{"default":None}]`, decls `[{"default":"dev","is_override":False},{"default":"prod","is_override":False}]` → `default_conflict`.
   - reads `[{"default":"a"}]`, decls `[{"default":"a","is_override":False}]` → `aligned`.
 
 ---
@@ -146,12 +148,13 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 - 拿到：`var: str`, `boundary: str`, `reads: list[dict]`
 - 交出：`dict` (verdict) (Verdict dict keys: `finding_id`, `var`, `boundary`, `verdict`, `evidence`, `rule_id`, `detail`, `required`, `decision`.)
 - 要做的事：
-  - If `any(r.get("required") is True for r in reads)`: `req = True`.
-  - Elif `all(r.get("required") is False for r in reads)`: `req = False`.
-  - Else: `req = None`.
   - `sorted_reads = sorted(reads, key=lambda r: (r["file"], r["line"]))`.
+  - If `boundary == "os_builtin"`: return `make_verdict(var, boundary, "aligned", sorted_reads, "core.os_builtin_implicit")`.
+  - `reqs = set(map(lambda r: r.get("required"), reads))`.
+  - `req = True if True in reqs else (False if reqs == {False} else None)`.
   - Return `make_verdict(var, boundary, "missing_declaration", sorted_reads, "core.missing_declaration", required=req)`.
 - 例子：
+  - boundary `"os_builtin"`, reads `[{"required":True,"file":"a","line":1}]` → `aligned` (`rule_id="core.os_builtin_implicit"`).
   - reads `[{"required":True,"file":"a","line":1}]` → `missing_declaration`, `required=True`.
   - reads `[{"required":False,"file":"a","line":1}]` → `required=False`.
   - reads `[{"required":None,"file":"a","line":1}]` → `required=None`.

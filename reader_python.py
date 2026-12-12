@@ -87,28 +87,62 @@ except ModuleNotFoundError:
         return name in _BUILTIN_EXACT or name.startswith(_BUILTIN_PREFIXES) or (extra_external is not None and name in extra_external)
 
 
-def _ast_to_desc(node, text):
+def _expand_dotted(dotted):
+    parts = dotted.split(".")
+    cur = {"kind": "name", "id": parts[0]}
+    for p in parts[1:]:
+        cur = {"kind": "attr", "value": cur, "attr": p}
+    return cur
+
+
+def _collect_os_aliases(tree):
+    aliases = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name == "os":
+                    aliases[a.asname or "os"] = "os"
+        elif isinstance(node, ast.ImportFrom) and node.module == "os":
+            for a in node.names:
+                if a.name in ("getenv", "environ"):
+                    aliases[a.asname or a.name] = f"os.{a.name}"
+    return aliases
+
+
+def _ast_to_desc(node, text, aliases=None):
     if isinstance(node, ast.Constant):
         if node.value is Ellipsis:
             return {"kind": "ellipsis"}
         return {"kind": "const", "value": node.value}
     if isinstance(node, ast.Name):
+        if aliases and node.id in aliases:
+            return _expand_dotted(aliases[node.id])
         return {"kind": "name", "id": node.id}
     if isinstance(node, ast.Attribute):
-        return {"kind": "attr", "value": _ast_to_desc(node.value, text), "attr": node.attr}
+        return {"kind": "attr", "value": _ast_to_desc(node.value, text, aliases), "attr": node.attr}
     if isinstance(node, ast.Call):
         lines = text.splitlines()
         ln = getattr(node, "lineno", 0)
         snip = lines[ln - 1].strip() if 1 <= ln <= len(lines) else ""
         return {
             "kind": "call",
-            "func": _ast_to_desc(node.func, text),
-            "args": [_ast_to_desc(a, text) for a in node.args],
-            "kwargs": {kw.arg: _ast_to_desc(kw.value, text) for kw in node.keywords if kw.arg},
+            "func": _ast_to_desc(node.func, text, aliases),
+            "args": [_ast_to_desc(a, text, aliases) for a in node.args],
+            "kwargs": {kw.arg: _ast_to_desc(kw.value, text, aliases) for kw in node.keywords if kw.arg},
             "lineno": ln,
             "snippet": snip,
         }
     return {"kind": "other"}
+
+
+def _desc_dotted(desc):
+    if desc.get("kind") == "name":
+        return desc.get("id", "")
+    if desc.get("kind") == "attr":
+        b = _desc_dotted(desc.get("value", {}))
+        a = desc.get("attr", "")
+        return f"{b}.{a}" if b else a
+    return ""
 
 
 def _ast_to_stmt(node, text):
@@ -139,18 +173,32 @@ def _ast_to_stmt(node, text):
 
 
 def _ast_extract_all(tree, text):
+    aliases = _collect_os_aliases(tree)
     calls, subs, classes = [], [], []
     lines = text.splitlines()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            calls.append(_ast_to_desc(node, text))
+            calls.append(_ast_to_desc(node, text, aliases))
+        elif isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], (ast.In, ast.NotIn)):
+            comp_desc = _ast_to_desc(node.comparators[0], text, aliases)
+            if _desc_dotted(comp_desc) == "os.environ":
+                ln = getattr(node, "lineno", 0)
+                snip = lines[ln - 1].strip() if 1 <= ln <= len(lines) else ""
+                calls.append({
+                    "kind": "call",
+                    "func": _expand_dotted("os.environ.__contains__"),
+                    "args": [_ast_to_desc(node.left, text, aliases)],
+                    "kwargs": {},
+                    "lineno": ln,
+                    "snippet": snip,
+                })
         elif isinstance(node, ast.Subscript):
             ln = getattr(node, "lineno", 0)
             snip = lines[ln - 1].strip() if 1 <= ln <= len(lines) else ""
             subs.append({
                 "kind": "subscript",
-                "value": _ast_to_desc(node.value, text),
-                "slice": _ast_to_desc(node.slice, text),
+                "value": _ast_to_desc(node.value, text, aliases),
+                "slice": _ast_to_desc(node.slice, text, aliases),
                 "ctx": "store" if isinstance(node.ctx, (ast.Store, ast.Del)) else "load",
                 "lineno": ln,
                 "snippet": snip,
@@ -158,6 +206,23 @@ def _ast_extract_all(tree, text):
         elif isinstance(node, ast.ClassDef):
             classes.append(_ast_to_stmt(node, text))
     return calls, subs, classes
+
+
+def _unresolved_env_call(name, base_boundary, rel_path, line, snippet):
+    low = name.lower()
+    if ("getenv" in low or "environ" in low) and line >= 1:
+        return {"facts": [], "undecided": [make_undecided(f"unresolved_{name}", base_boundary, rel_path, line, snippet, reason="unrecognized env lookup")]}
+    return {"facts": [], "undecided": []}
+
+
+def _resolve_field_alias(value, default_env):
+    kws = value.get("kwargs", {}) if isinstance(value, dict) else {}
+    if "alias" not in kws and "validation_alias" not in kws:
+        return default_env
+    node = kws.get("alias") or kws.get("validation_alias")
+    if isinstance(node, dict) and node.get("kind") == "const" and isinstance(node.get("value"), str) and is_valid_env_name(node["value"]):
+        return node["value"]
+    return None
 
 
 def _snippet(text, line):
@@ -207,14 +272,15 @@ def _base_for(var, base_boundary, extra_external):
 
 def _extract_call(desc, rel_path, base_boundary, extra_external):
     name = _call_name(desc.get("func", {}))
-    if name not in ("os.getenv", "os.environ.get", "os.environ.pop"):
-        return {"facts": [], "undecided": []}
+    line = desc.get("lineno", 0)
+    snippet = desc.get("snippet", "")
+    supported = ("os.getenv", "os.environ.get", "os.environ.pop", "os.environ.setdefault", "os.environ.__contains__")
+    if name not in supported:
+        return _unresolved_env_call(name, base_boundary, rel_path, line, snippet)
     args = desc.get("args", [])
     if not args:
         return {"facts": [], "undecided": []}
     var = _literal_str(args[0])
-    snippet = desc.get("snippet", "")
-    line = desc.get("lineno", 0)
     if var is None:
         return {"facts": [], "undecided": [make_undecided(f"dynamic_{name}", base_boundary, rel_path, line, snippet, reason="non-literal env var name")]}
     if not is_valid_env_name(var):
@@ -351,26 +417,18 @@ def _field_fact(stmt, prefix, snippet, rel_path, base_boundary, extra_external):
     env_name = (prefix + name).upper()
     value = stmt.get("value")
     line = stmt.get("lineno", 0)
-    undecided = []
+    required, default = False, None
     if value is None:
         required = True
-        default = None
     elif value.get("kind") == "const":
-        required = False
         default = None if value.get("value") is None else str(value.get("value"))
     elif _is_field_call(value):
-        required = _field_call_required(value)
-        default = _field_default(value)
-        if _field_has_alias(value):
-            undecided.append(make_undecided("pydantic_field_alias", base_boundary, rel_path, line, snippet, reason="field alias"))
-    else:
-        required = False
-        default = None
+        required, default = _field_call_required(value), _field_default(value)
+        env_name = _resolve_field_alias(value, env_name)
+    if env_name is None:
+        return {"facts": [], "undecided": [make_undecided("pydantic_field_alias", base_boundary, rel_path, line, snippet, reason="field alias")]}
     boundary = _base_for(env_name, base_boundary, extra_external)
-    return {
-        "facts": [make_fact(env_name, boundary, "read", rel_path, line, snippet, required=required, default=default, source_rule="pydantic_base_settings")],
-        "undecided": undecided,
-    }
+    return {"facts": [make_fact(env_name, boundary, "read", rel_path, line, snippet, required=required, default=default, source_rule="pydantic_base_settings")], "undecided": []}
 
 
 def _extract_class(cls, rel_path, base_boundary, extra_external, text):

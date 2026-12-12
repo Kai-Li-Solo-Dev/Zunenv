@@ -463,7 +463,7 @@
        "kind": "name",
        "id": "os"
       },
-      "attr": "getenv2"
+      "attr": "getcwd"
      },
      "args": [
       {
@@ -473,7 +473,7 @@
      ],
      "kwargs": {},
      "lineno": 3,
-     "snippet": "os.getenv2('FOO')"
+     "snippet": "os.getcwd()"
     },
     "app.py",
     "app_runtime",
@@ -512,6 +512,208 @@
    "預期": {
     "facts": [],
     "undecided": []
+   }
+  },
+  {
+   "名字": "os.environ.setdefault with default",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    {
+     "kind": "call",
+     "func": {
+      "kind": "attr",
+      "value": {
+       "kind": "attr",
+       "value": {
+        "kind": "name",
+        "id": "os"
+       },
+       "attr": "environ"
+      },
+      "attr": "setdefault"
+     },
+     "args": [
+      {
+       "kind": "const",
+       "value": "SET_DEFAULT"
+      },
+      {
+       "kind": "const",
+       "value": "1"
+      }
+     ],
+     "kwargs": {},
+     "lineno": 7,
+     "snippet": "os.environ.setdefault(\"SET_DEFAULT\", \"1\")"
+    },
+    "app.py",
+    "app_runtime",
+    null
+   ],
+   "預期": {
+    "facts": [
+     {
+      "var": "SET_DEFAULT",
+      "boundary": "app_runtime",
+      "role": "read",
+      "file": "app.py",
+      "line": 7,
+      "snippet": "os.environ.setdefault(\"SET_DEFAULT\", \"1\")",
+      "fingerprint": "03d0233318ba",
+      "required": false,
+      "default": "1",
+      "service": null,
+      "is_override": false,
+      "source_rule": "os.environ.setdefault"
+     }
+    ],
+    "undecided": []
+   }
+  },
+  {
+   "名字": "in os.environ contains",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    {
+     "kind": "call",
+     "func": {
+      "kind": "attr",
+      "value": {
+       "kind": "attr",
+       "value": {
+        "kind": "name",
+        "id": "os"
+       },
+       "attr": "environ"
+      },
+      "attr": "__contains__"
+     },
+     "args": [
+      {
+       "kind": "const",
+       "value": "IN_CHECK"
+      }
+     ],
+     "kwargs": {},
+     "lineno": 8,
+     "snippet": "\"IN_CHECK\" in os.environ"
+    },
+    "app.py",
+    "app_runtime",
+    null
+   ],
+   "預期": {
+    "facts": [
+     {
+      "var": "IN_CHECK",
+      "boundary": "app_runtime",
+      "role": "read",
+      "file": "app.py",
+      "line": 8,
+      "snippet": "\"IN_CHECK\" in os.environ",
+      "fingerprint": "a24c01cf4d3c",
+      "required": false,
+      "default": null,
+      "service": null,
+      "is_override": false,
+      "source_rule": "os.environ.__contains__"
+     }
+    ],
+    "undecided": []
+   }
+  },
+  {
+   "名字": "unresolved getenv fallback",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    {
+     "kind": "call",
+     "func": {
+      "kind": "name",
+      "id": "my_getenv"
+     },
+     "args": [
+      {
+       "kind": "const",
+       "value": "X"
+      }
+     ],
+     "kwargs": {},
+     "lineno": 9,
+     "snippet": "my_getenv(\"X\")"
+    },
+    "app.py",
+    "app_runtime",
+    null
+   ],
+   "預期": {
+    "facts": [],
+    "undecided": [
+     {
+      "kind": "unresolved_my_getenv",
+      "boundary": "app_runtime",
+      "file": "app.py",
+      "line": 9,
+      "snippet": "my_getenv(\"X\")",
+      "fingerprint": "9b228404a477",
+      "reason": "unrecognized env lookup"
+     }
+    ]
+   }
+  },
+  {
+   "名字": "in os.environ non-literal key",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    {
+     "kind": "call",
+     "func": {
+      "kind": "attr",
+      "value": {
+       "kind": "attr",
+       "value": {
+        "kind": "name",
+        "id": "os"
+       },
+       "attr": "environ"
+      },
+      "attr": "__contains__"
+     },
+     "args": [
+      {
+       "kind": "name",
+       "id": "k"
+      }
+     ],
+     "kwargs": {},
+     "lineno": 10,
+     "snippet": "k in os.environ"
+    },
+    "app.py",
+    "app_runtime",
+    null
+   ],
+   "預期": {
+    "facts": [],
+    "undecided": [
+     {
+      "kind": "dynamic_os.environ.__contains__",
+      "boundary": "app_runtime",
+      "file": "app.py",
+      "line": 10,
+      "snippet": "k in os.environ",
+      "fingerprint": "57871d8d3128",
+      "reason": "non-literal env var name"
+     }
+    ]
    }
   }
  ]
