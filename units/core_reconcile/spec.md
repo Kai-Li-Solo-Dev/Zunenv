@@ -32,7 +32,7 @@ Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python s
    - Cross-boundary mismatch checks (when `mismatch_rules` is provided):
      - `build_boundaries` & `runtime_boundaries`: if a var has a `"declare"`/`"declare_commented"` fact in a build boundary and a `"read"` fact in a runtime boundary, with NO declaration in that runtime boundary → emit `make_verdict(var, runtime_boundary, "boundary_mismatch", evidence, "core.build_only_read_at_runtime", detail=...)`.
      - `public_boundaries` & `secret_substrings`: if a var in a public boundary contains any uppercase substring in `secret_substrings` → emit `make_verdict(var, public_boundary, "boundary_mismatch", evidence, "core.secret_in_public_boundary", detail=...)`.
-   - Per-boundary reconciliation for each `(boundary, var)` not already emitted as `boundary_mismatch`:
+   - Per-boundary reconciliation for each `(boundary, var)` discovered in non-`"write"` `facts` and not already emitted as `boundary_mismatch` (note: `undecideds` represent dynamic/unresolved accesses without a known static `var` name, so they are tracked separately via `coverage.undecided_count` and never synthesized into fake `(boundary, var)` verdicts):
      - Partition facts into `reads` (`role == "read"`), `decls` (`role in {"declare", "declare_commented"}`). (`role == "write"` alone does not trigger `missing_declaration`.)
      - Let `has_boundary_undecided = any(u.get("boundary") == boundary for u in undecideds)`.
       - **Case 1 (`reads` and `decls` both non-empty)**:
@@ -48,8 +48,8 @@ Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python s
       - **Case 3 (`decls` non-empty, `reads` empty)**:
         - If `boundary == "os_builtin"`: emit `"aligned"` (`rule_id="core.os_builtin_implicit"`) with evidence `decls`, symmetric with Case 2 (OS/toolchain built-in variables declared in config/Dockerfile are consumed by the runtime/toolchain).
         - Else if `boundary == "third_party_service"`: emit `"aligned"` (`rule_id="core.third_party_implicit"`) with evidence `decls` (third-party container images such as postgres/redis consume their declared variables internally).
-        - Else if `has_boundary_undecided`: emit `"undecided"` (`rule_id="core.shadowed_by_undecided"`, detail noting dynamic/unresolved reader in boundary) with evidence `decls` + matching `undecideds`.
-        - Else if `has_repo_blind_spot`: emit `"undecided"` (`rule_id="core.repo_blind_spot"`, detail noting unsupported/partial/unreadable files in coverage) with evidence `decls`.
+        - Else if `has_boundary_undecided`: emit `"undecided"` (`rule_id="core.shadowed_by_undecided"`, `detail="declared with no read in scanned files; marked undecided due to dynamic/unresolved reader in boundary"`) with evidence `decls` ONLY (never append other variables' `undecideds`, so `verdict_fingerprint` remains stable when unrelated dynamic readers change).
+        - Else if `has_repo_blind_spot`: emit `"undecided"` (`rule_id="core.repo_blind_spot"`, `detail="declared with no read in scanned files; marked undecided due to unsupported/partial/unreadable files in repo"`) with evidence `decls`.
         - Else: emit `"unused_declaration"` (`rule_id="core.unused_declaration"`) with evidence `decls`.
    - Sort verdicts deterministically by `(boundary, var)`.
    - If `decisions` is provided, run `apply_decisions(verdicts, decisions)` before returning.

@@ -2,9 +2,8 @@
  "函式": "is_builtin_var",
  "題": [
   {
-   "名字": "PATH 精確命中",
+   "名字": "exact builtin PATH",
    "reqs": [
-    1,
     2
    ],
    "參數": [
@@ -14,21 +13,8 @@
    "預期": true
   },
   {
-   "名字": "CI 精確命中",
+   "名字": "prefix builtin GITHUB_TOKEN",
    "reqs": [
-    1,
-    2
-   ],
-   "參數": [
-    "CI",
-    null
-   ],
-   "預期": true
-  },
-  {
-   "名字": "GITHUB_ 前綴命中",
-   "reqs": [
-    1,
     2
    ],
    "參數": [
@@ -38,9 +24,8 @@
    "預期": true
   },
   {
-   "名字": "NPM_CONFIG_ 前綴命中",
+   "名字": "prefix builtin NPM_CONFIG_REGISTRY",
    "reqs": [
-    1,
     2
    ],
    "參數": [
@@ -50,21 +35,19 @@
    "預期": true
   },
   {
-   "名字": "NEXT_RUNTIME 前綴命中",
+   "名字": "exact builtin CI",
    "reqs": [
-    1,
     2
    ],
    "參數": [
-    "NEXT_RUNTIME",
+    "CI",
     null
    ],
    "預期": true
   },
   {
-   "名字": "VITE_ 非 builtin",
+   "名字": "frontend var not builtin",
    "reqs": [
-    1,
     2
    ],
    "參數": [
@@ -74,31 +57,62 @@
    "預期": false
   },
   {
-   "名字": "PATHX 非精確命中",
+   "名字": "app var not builtin",
    "reqs": [
-    1,
     2
    ],
    "參數": [
-    "PATHX",
+    "DATABASE_URL",
     null
    ],
    "預期": false
   },
   {
-   "名字": "GITHUB 無底線非前綴命中",
+   "名字": "excluded app config DEBUG",
    "reqs": [
-    1,
     2
    ],
    "參數": [
-    "GITHUB",
+    "DEBUG",
     null
    ],
    "預期": false
   },
   {
-   "名字": "extra_external 命中",
+   "名字": "excluded app config PORT",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "PORT",
+    null
+   ],
+   "預期": false
+  },
+  {
+   "名字": "excluded app config HOST",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "HOST",
+    null
+   ],
+   "預期": false
+  },
+  {
+   "名字": "empty string not builtin",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "",
+    null
+   ],
+   "預期": false
+  },
+  {
+   "名字": "extra_external hit",
    "reqs": [
     2
    ],
@@ -111,7 +125,29 @@
    "預期": true
   },
   {
-   "名字": "extra_external 未命中",
+   "名字": "extra_external None no hit",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "MY_VAR",
+    null
+   ],
+   "預期": false
+  },
+  {
+   "名字": "extra_external empty list no hit",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "MY_VAR",
+    []
+   ],
+   "預期": false
+  },
+  {
+   "名字": "extra_external list no hit",
    "reqs": [
     2
    ],
@@ -124,29 +160,7 @@
    "預期": false
   },
   {
-   "名字": "extra_external 空 list 未命中",
-   "reqs": [
-    2
-   ],
-   "參數": [
-    "MY_VAR",
-    []
-   ],
-   "預期": false
-  },
-  {
-   "名字": "extra_external 為 None 未命中",
-   "reqs": [
-    2
-   ],
-   "參數": [
-    "MY_VAR",
-    null
-   ],
-   "預期": false
-  },
-  {
-   "名字": "name 非 str 拒絕",
+   "名字": "name not str raises",
    "reqs": [
     2
    ],
@@ -159,27 +173,40 @@
    }
   },
   {
-   "名字": "extra_external 非 list 拒絕",
+   "名字": "name None raises",
    "reqs": [
     2
    ],
    "參數": [
-    "MY_VAR",
-    "FOO"
+    null,
+    null
    ],
    "預期": {
     "丟出": "ValueError"
    }
   },
   {
-   "名字": "extra_external 內含非 str 拒絕",
+   "名字": "extra_external not list raises",
    "reqs": [
     2
    ],
    "參數": [
-    "MY_VAR",
+    "FOO",
+    "BAR"
+   ],
+   "預期": {
+    "丟出": "ValueError"
+   }
+  },
+  {
+   "名字": "extra_external list with non-str raises",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    "FOO",
     [
-     "FOO",
+     "BAR",
      1
     ]
    ],

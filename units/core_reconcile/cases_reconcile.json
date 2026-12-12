@@ -388,15 +388,10 @@
        "role": "declare",
        "file": "a",
        "line": 1
-      },
-      {
-       "boundary": "b",
-       "var": "Y",
-       "reason": "dynamic"
       }
      ],
      "rule_id": "core.shadowed_by_undecided",
-     "detail": "dynamic or unresolved reader in boundary",
+     "detail": "declared with no read in scanned files; marked undecided due to dynamic/unresolved reader in boundary",
      "required": null,
      "decision": null
     }
@@ -446,7 +441,7 @@
       }
      ],
      "rule_id": "core.repo_blind_spot",
-     "detail": "unsupported, partial, or unreadable files in coverage",
+     "detail": "declared with no read in scanned files; marked undecided due to unsupported/partial/unreadable files in repo",
      "required": null,
      "decision": null
     }
@@ -1389,7 +1384,7 @@
       }
      ],
      "rule_id": "core.repo_blind_spot",
-     "detail": "unsupported, partial, or unreadable files in coverage",
+     "detail": "declared with no read in scanned files; marked undecided due to unsupported/partial/unreadable files in repo",
      "required": null,
      "decision": null
     }

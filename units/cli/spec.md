@@ -42,10 +42,11 @@ Top-level CLI orchestration and output formatting for `zunenv`. Connects `store`
    - Signature: `format_report(report: dict, as_json: bool = False) -> str`.
    - If `as_json` is `True`: return `json.dumps(report, indent=2, sort_keys=True) + "\n"`.
    - Otherwise return concise plain text showing:
-     - Header line: `zunenv: <repo> (exit <exit_code>)`
+     - Header line: `zunenv: <repo> (mode=<mode>, exit <exit_code>)` (defaulting `mode` to `"service"` if omitted)
      - Summary line with counts of `aligned`, `drift`, `undecided`, `decided`, `stale_decisions`
-     - One line per non-aligned verdict (`[STATUS] <finding_id> (<var>@<boundary>)[ (required)|(optional)][ <file>:<line>] <reason>`)
+     - One line per non-aligned verdict: `[STATUS] <finding_id> (<var>@<boundary>)[ (required)|(optional)][ [decided:<status>/<state>]][ <file>:<line>][ — <detail>]` where `<detail>` reads `v.get("detail") or v.get("reason", "")`
      - Coverage blind-spot line if `unsupported`, `unreadable`, `partial_parse`, or `undecided` is non-empty (including `dynamic_or_unresolved=<N>` and up to the first 10 dynamic/unresolved items with `file:line snippet (reason)`).
+     - Optional hint line: when `report.get("mode") == "service"` and there are `N > 0` verdicts with `verdict == "missing_declaration"` and `required is False`, append `hint: <N> optional read(s) (with defaults) flagged under mode=service (use --mode cli for CLI/library repos, or decide --status ignored_optional)`.
 
 4. **Command execution (`run_cli`, `main`)**:
    - `run_cli(argv: list[str]) -> dict`:

@@ -353,6 +353,44 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(rep_sh["coverage"]["unsupported_count"], 1)
         self.assertEqual(rep_sh["exit_code"], 1)
 
+    def test_v023_debug_port_not_builtin_decision_stability_and_cli_hint(self):
+        self._write(
+            "app.py",
+            "import os\n"
+            "db = os.environ['DATABASE_URL']\n"
+            "port = os.getenv('PORT', '8000')\n"
+            "debug = os.getenv('DEBUG', 'false')\n"
+            "def dyn(k): return os.environ[k]\n",
+        )
+        self._write(".env", "DATABASE_URL=postgres://localhost/app\nREDIS_URL=redis://localhost:6379\nUNUSED_OLD_VAR=1\n")
+        res1 = cli.run_cli(["check", self.tmp, "--json"])
+        rep1 = json.loads(res1["stdout"])
+        v1 = {(x["boundary"], x["var"]): x["verdict"] for x in rep1["verdicts"]}
+        self.assertEqual(v1[("app_runtime", "DEBUG")], "missing_declaration")
+        self.assertEqual(v1[("app_runtime", "PORT")], "missing_declaration")
+        self.assertEqual(v1[("app_runtime", "REDIS_URL")], "undecided")
+        self.assertEqual(v1[("app_runtime", "UNUSED_OLD_VAR")], "undecided")
+
+        txt1 = cli.run_cli(["check", self.tmp])["stdout"]
+        self.assertIn("(mode=service, exit 1)", txt1)
+        self.assertIn("declared with no read in scanned files; marked undecided due to dynamic/unresolved reader in boundary", txt1)
+        self.assertIn("hint: 2 optional read(s)", txt1)
+
+        # Decide REDIS_URL as accepted, then fix the unrelated dynamic reader
+        dec = cli.run_cli(["decide", self.tmp, "app_runtime::REDIS_URL", "--status", "accepted", "--reason", "used by worker"])
+        self.assertEqual(dec["exit_code"], 0)
+        self._write(
+            "app.py",
+            "import os\n"
+            "db = os.environ['DATABASE_URL']\n"
+            "port = os.getenv('PORT', '8000')\n"
+            "debug = os.getenv('DEBUG', 'false')\n",
+        )
+        rep2 = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep2["summary"]["stale_decisions"], 0)
+        txt2 = cli.run_cli(["check", self.tmp])["stdout"]
+        self.assertIn("[decided:accepted/active]", txt2)
+
 
 if __name__ == "__main__":
     unittest.main()
