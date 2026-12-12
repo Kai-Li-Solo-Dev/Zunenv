@@ -4,10 +4,10 @@ Deterministic, zero-LLM, boundary-aware static checker for environment variables
 
 ## What It Checks
 
-- **Python** (`ast`): `os.getenv`, `os.environ.get`/`pop`/`setdefault`, `"VAR" in os.environ`, `os.environ[...]` (distinguishing reads from writes, resolving `from os import ...` and `import os as ...` aliases, with no-false-clean fallback on unrecognized `getenv`/`environ` calls), and Pydantic `BaseSettings` (`env_prefix`, `Field(...)`, string & non-string aliases, `env_nested_delimiter`).
-- **JS/TS**: `process.env` and `import.meta.env` dot access, literal bracket access, destructuring, writes, and dynamic bracket access.
+- **Python** (`ast`): `os.getenv`, `os.environ.get`/`pop`/`setdefault`, `"VAR" in os.environ`, `os.environ[...]` (distinguishing reads from writes, resolving `from os import ...`, `import os as ...`, and local aliases like `env = os.environ`, with fail-closed `undecided` on `getattr(os, ...)` / indirect `os.environ` passing / unrecognized `getenv`/`environ` calls), and Pydantic `BaseSettings` (`env_prefix`, `Field(...)`, string & non-string aliases, `env_nested_delimiter`).
+- **JS/TS**: `process.env` and `import.meta.env` dot access, literal bracket access, destructuring, writes, dynamic bracket access, and indirect/aliased references (`const env = process.env`).
 - **Rust**: `env::var` / `std::env::var_os`, `env!` / `option_env!`, and dynamic calls.
-- **Config**: `.env*`, `Dockerfile*` (`ENV`/`ARG` + `RUN` consumption & cross-config default conflict checks), `compose*.yml` / `compose*.yaml` (with third-party service separation and YAML anchor/merge blind-spot reporting), and `.github/workflows/*.yml` (`${{ secrets|vars|env.* }}` + workflow/job/step `env:` blocks).
+- **Config**: `.env*`, `Dockerfile*` (`ENV`/`ARG` + `RUN` consumption & cross-config default conflict checks), `compose*.yml` / `compose*.yaml` (`KEY=VAL`, `KEY: VAL`, bare `- KEY` passthrough, third-party service separation, and YAML anchor/merge blind-spot reporting), and `.github/workflows/*.yml` (`${{ secrets|vars|env.* }}` + workflow/job/step `env:` blocks).
 
 ## Core Guarantees
 
@@ -26,8 +26,11 @@ uvx zunenv check .
 ## Usage
 
 ```bash
-# Check a repository (human-readable text)
+# Check a repository (human-readable text with file:line and blind spots)
 zunenv check /path/to/repo
+
+# CLI / library mode (allow optional env vars that have defaults)
+zunenv check /path/to/repo --mode cli
 
 # Structured JSON output for AI agents & CI
 zunenv check /path/to/repo --json
@@ -58,4 +61,14 @@ extra_external = ["MY_HOST_VAR"]
 
 [zunenv.service_owners]
 worker = "app_runtime"
+```
+
+## GitHub Actions CI
+
+```yaml
+- uses: actions/setup-python@v5
+  with:
+    python-version: "3.12"
+- run: pip install zunenv
+- run: zunenv check .
 ```
