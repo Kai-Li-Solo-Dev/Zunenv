@@ -72,3 +72,18 @@ worker = "app_runtime"
 - run: pip install zunenv
 - run: zunenv check .
 ```
+
+## Real-World Benchmarks
+
+Measured on public open-source repositories (single cold scan, `zunenv v0.2.1`, Python 3.14, Linux x86_64, 0 crashes):
+
+| Repository | Stack | Mode | Files | Time | Aligned | Drift | Notable Findings |
+|---|---|---|---:|---:|---:|---:|---|
+| `fastapi/full-stack-fastapi-template` | Python + Vite + Docker + CI | `service` | 174 | 96 ms | 42 | 9 | 3 real `default_conflict` (`SMTP_PORT`, `SMTP_TLS`, `VITE_API_URL`) |
+| `t3-oss/create-t3-app` | Next.js / TypeScript | `service` | 190 | 44 ms | 19 | 13 | `boundary_mismatch` on `PUBLIC_GITHUB_TOKEN` |
+| `docker/awesome-compose` | Multi-service Docker Compose | `service` | 155 | 28 ms | 29 | 9 | 16 third-party services aligned; 2 `default_conflict` |
+| `expressjs/express` | Node.js / JS | `library` | 147 | 126 ms | 3 | 0 | Clean pass (`exit 0`, 0 blind spots) |
+| `fastapi/sqlmodel` | Python | `library` | 353 | 396 ms | 43 | 2 | 2 missing vars in `scripts/deploy_docs_status.py` |
+| `tokio-rs/axum` | Rust | `library` | 317 | 91 ms | 16 | 2 | 0 blind spots, 0 undecided |
+| `BurntSushi/ripgrep` | Rust CLI | `cli` | 108 | 107 ms | 27 | 0 | 0 drift (`cli` mode filters optional knobs) |
+| `Textualize/textual` | Python TUI | `library` | 993 | 1.99 s | 9 | 0 | Detects indirect `dict(os.environ)` copy |
