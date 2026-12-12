@@ -44,10 +44,11 @@ Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python s
         - If `boundary == "os_builtin"`: emit `"aligned"` (`rule_id="core.os_builtin_implicit"`) with evidence `reads` (sorted by `(file, line)`), since OS/toolchain built-in variables are implicitly provided by the environment.
         - Otherwise compute `req`: `True` if any read has `required is True`; else `False` if all reads have `required is False`; else `None`.
         - Emit `"missing_declaration"` (`rule_id="core.missing_declaration"`, `required=req`) with evidence `reads` (sorted by `(file, line)`).
-     - **Case 3 (`decls` non-empty, `reads` empty)**:
-       - If `has_boundary_undecided`: emit `"undecided"` (`rule_id="core.shadowed_by_undecided"`, detail noting dynamic/unresolved reader in boundary) with evidence `decls` + matching `undecideds`.
-       - Else if `has_repo_blind_spot`: emit `"undecided"` (`rule_id="core.repo_blind_spot"`, detail noting unsupported/partial/unreadable files in coverage) with evidence `decls`.
-       - Else: emit `"unused_declaration"` (`rule_id="core.unused_declaration"`) with evidence `decls`.
+      - **Case 3 (`decls` non-empty, `reads` empty)**:
+        - If `boundary == "os_builtin"`: emit `"aligned"` (`rule_id="core.os_builtin_implicit"`) with evidence `decls`, symmetric with Case 2 (OS/toolchain built-in variables declared in config/Dockerfile are consumed by the runtime/toolchain).
+        - Else if `has_boundary_undecided`: emit `"undecided"` (`rule_id="core.shadowed_by_undecided"`, detail noting dynamic/unresolved reader in boundary) with evidence `decls` + matching `undecideds`.
+        - Else if `has_repo_blind_spot`: emit `"undecided"` (`rule_id="core.repo_blind_spot"`, detail noting unsupported/partial/unreadable files in coverage) with evidence `decls`.
+        - Else: emit `"unused_declaration"` (`rule_id="core.unused_declaration"`) with evidence `decls`.
    - Sort verdicts deterministically by `(boundary, var)`.
    - If `decisions` is provided, run `apply_decisions(verdicts, decisions)` before returning.
    - Return the final `list[dict]` of validated `Verdict` dicts.
@@ -55,9 +56,10 @@ Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python s
 4. **Decision-aware CI exit code (`compute_exit_code`)**:
    - Inputs: `verdicts: list[dict]`, `coverage: dict`.
    - Raise `ValueError` if `verdicts` is not `list` of `dict` or `coverage` is not `dict`.
-   - Return `0` iff:
-     - `coverage.get("unreadable_count", 0) == 0`, AND
-     - every verdict `v` either has `v.get("verdict") == "aligned"` OR has an active human decision (`isinstance(v.get("decision"), dict) and v["decision"].get("state") == "active"`).
+    - Return `0` iff:
+      - `coverage.get("unreadable_count", 0) == 0`, AND
+      - `coverage.get("undecided_count", 0) == 0`, AND
+      - every verdict `v` either has `v.get("verdict") == "aligned"` OR has an active human decision (`isinstance(v.get("decision"), dict) and v["decision"].get("state") == "active"`).
    - Otherwise return `1`.
 
 5. **Baseline inventory diff (`diff_inventories`)**:

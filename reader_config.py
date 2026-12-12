@@ -778,7 +778,7 @@ def scan_compose(rel_path, text, repo_name, service_owners=None, extra_external=
     return {"facts": facts, "undecided": undecided, "partial_parse": partial_parse, "third_party_consumed": sorted(set(third_party))}
 
 
-def scan_ci(rel_path, text, extra_external):
+def scan_ci(rel_path, text, extra_external=None):
     _validate_reader_args(rel_path, text, extra_external)
     facts = []
     pat = re.compile(r"\$\{\{\s*(?:secrets|vars|env)\.([A-Z][A-Z0-9_]*)\s*\}\}")
@@ -788,6 +788,7 @@ def scan_ci(rel_path, text, extra_external):
             var = m.group(1)
             boundary = "os_builtin" if is_builtin_var(var, extra_external) else "ci"
             facts.append(make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci"))
+            facts.append(make_fact(var, boundary, "read", rel_path, idx, stripped, required=False, source_rule="ci"))
     for idx, var, stripped in _ci_env_entries(text):
         boundary = "os_builtin" if is_builtin_var(var, extra_external) else "ci"
         facts.append(make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci_env"))

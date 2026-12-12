@@ -206,6 +206,20 @@
     {}
    ],
    "預期": 1
+  },
+  {
+   "名字": "undecided_count_nonzero_returns_1",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {
+     "unreadable_count": 0,
+     "undecided_count": 3
+    }
+   ],
+   "預期": 1
   }
  ]
 }

@@ -108,7 +108,7 @@ def _collect_os_aliases(tree):
     return aliases
 
 
-def _ast_to_desc(node, text, aliases=None):
+def _ast_to_desc(node, lines, aliases=None):
     if isinstance(node, ast.Constant):
         if node.value is Ellipsis:
             return {"kind": "ellipsis"}
@@ -118,16 +118,15 @@ def _ast_to_desc(node, text, aliases=None):
             return _expand_dotted(aliases[node.id])
         return {"kind": "name", "id": node.id}
     if isinstance(node, ast.Attribute):
-        return {"kind": "attr", "value": _ast_to_desc(node.value, text, aliases), "attr": node.attr}
+        return {"kind": "attr", "value": _ast_to_desc(node.value, lines, aliases), "attr": node.attr}
     if isinstance(node, ast.Call):
-        lines = text.splitlines()
         ln = getattr(node, "lineno", 0)
         snip = lines[ln - 1].strip() if 1 <= ln <= len(lines) else ""
         return {
             "kind": "call",
-            "func": _ast_to_desc(node.func, text, aliases),
-            "args": [_ast_to_desc(a, text, aliases) for a in node.args],
-            "kwargs": {kw.arg: _ast_to_desc(kw.value, text, aliases) for kw in node.keywords if kw.arg},
+            "func": _ast_to_desc(node.func, lines, aliases),
+            "args": [_ast_to_desc(a, lines, aliases) for a in node.args],
+            "kwargs": {kw.arg: _ast_to_desc(kw.value, lines, aliases) for kw in node.keywords if kw.arg},
             "lineno": ln,
             "snippet": snip,
         }
@@ -144,20 +143,20 @@ def _desc_dotted(desc):
     return ""
 
 
-def _ast_to_stmt(node, text):
+def _ast_to_stmt(node, lines):
     if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
         return {
             "kind": "annassign",
-            "target": _ast_to_desc(node.target, text),
+            "target": _ast_to_desc(node.target, lines),
             "annotation": ast.unparse(node.annotation),
-            "value": None if node.value is None else _ast_to_desc(node.value, text),
+            "value": None if node.value is None else _ast_to_desc(node.value, lines),
             "lineno": node.lineno,
         }
     if isinstance(node, ast.Assign):
         return {
             "kind": "assign",
-            "targets": [_ast_to_desc(t, text) for t in node.targets],
-            "value": _ast_to_desc(node.value, text),
+            "targets": [_ast_to_desc(t, lines) for t in node.targets],
+            "value": _ast_to_desc(node.value, lines),
             "lineno": node.lineno,
         }
     if isinstance(node, ast.ClassDef):
@@ -166,7 +165,7 @@ def _ast_to_stmt(node, text):
             "name": node.name,
             "bases": [ast.unparse(b) for b in node.bases],
             "lineno": node.lineno,
-            "body": [_ast_to_stmt(s, text) for s in node.body if isinstance(s, (ast.AnnAssign, ast.Assign, ast.ClassDef))],
+            "body": [_ast_to_stmt(s, lines) for s in node.body if isinstance(s, (ast.AnnAssign, ast.Assign, ast.ClassDef))],
         }
     return {"kind": "other"}
 
@@ -177,16 +176,16 @@ def _ast_extract_all(tree, text):
     lines = text.splitlines()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            calls.append(_ast_to_desc(node, text, aliases))
+            calls.append(_ast_to_desc(node, lines, aliases))
         elif isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], (ast.In, ast.NotIn)):
-            comp_desc = _ast_to_desc(node.comparators[0], text, aliases)
+            comp_desc = _ast_to_desc(node.comparators[0], lines, aliases)
             if _desc_dotted(comp_desc) == "os.environ":
                 ln = getattr(node, "lineno", 0)
                 snip = lines[ln - 1].strip() if 1 <= ln <= len(lines) else ""
                 calls.append({
                     "kind": "call",
                     "func": _expand_dotted("os.environ.__contains__"),
-                    "args": [_ast_to_desc(node.left, text, aliases)],
+                    "args": [_ast_to_desc(node.left, lines, aliases)],
                     "kwargs": {},
                     "lineno": ln,
                     "snippet": snip,
@@ -196,20 +195,21 @@ def _ast_extract_all(tree, text):
             snip = lines[ln - 1].strip() if 1 <= ln <= len(lines) else ""
             subs.append({
                 "kind": "subscript",
-                "value": _ast_to_desc(node.value, text, aliases),
-                "slice": _ast_to_desc(node.slice, text, aliases),
+                "value": _ast_to_desc(node.value, lines, aliases),
+                "slice": _ast_to_desc(node.slice, lines, aliases),
                 "ctx": "store" if isinstance(node.ctx, (ast.Store, ast.Del)) else "load",
                 "lineno": ln,
                 "snippet": snip,
             })
         elif isinstance(node, ast.ClassDef):
-            classes.append(_ast_to_stmt(node, text))
+            classes.append(_ast_to_stmt(node, lines))
     return calls, subs, classes
 
 
 def _unresolved_env_call(name, base_boundary, rel_path, line, snippet):
     low = name.lower()
-    if ("getenv" in low or "environ" in low) and line >= 1:
+    last = name.split(".")[-1]
+    if not last.startswith("_") and ("getenv" in low or "environ" in low) and line >= 1:
         return {"facts": [], "undecided": [make_undecided(f"unresolved_{name}", base_boundary, rel_path, line, snippet, reason="unrecognized env lookup")]}
     return {"facts": [], "undecided": []}
 
