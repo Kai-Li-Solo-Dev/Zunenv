@@ -51,18 +51,28 @@ Pure fixed-core reconciliation engine for `zunenv` (zero I/O, zero LLM, Python s
         - Else if `has_boundary_undecided`: emit `"undecided"` (`rule_id="core.shadowed_by_undecided"`, `detail="declared with no read in scanned files; marked undecided due to dynamic/unresolved reader in boundary"`) with evidence `decls` ONLY (never append other variables' `undecideds`, so `verdict_fingerprint` remains stable when unrelated dynamic readers change).
         - Else if `has_repo_blind_spot`: emit `"undecided"` (`rule_id="core.repo_blind_spot"`, `detail="declared with no read in scanned files; marked undecided due to unsupported/partial/unreadable files in repo"`) with evidence `decls`.
         - Else: emit `"unused_declaration"` (`rule_id="core.unused_declaration"`) with evidence `decls`.
-   - Sort verdicts deterministically by `(boundary, var)`.
-   - If `decisions` is provided, run `apply_decisions(verdicts, decisions)` before returning.
-   - Return the final `list[dict]` of validated `Verdict` dicts.
+   - Sort variable verdicts deterministically by `(boundary, var)`.
+   - **Unified blind-spot verdicts** (so blind spots share the exact same `finding_id`, `fingerprint`, `decide`, and `stale` lifecycle as env vars):
+     - For each item in `undecideds`, sorted deterministically by `(file, line, kind, snippet)`, count 1-based occurrence `n` per `(file, kind)` and emit a verdict dict:
+       - `finding_id`: `f"blind_spot::{file}::{kind}#{n}"` (stable logical ID across line shifts)
+       - `var`: `None`, `boundary`: `"blind_spot"`, `verdict`: `"undecided"`, `required`: `None`, `decision`: `None`
+       - `evidence`: `[{"file": file, "line": line, "snippet": snippet, "fingerprint": u.get("fingerprint") or norm_fingerprint(snippet)}]`
+       - `rule_id`: `f"core.blind_spot.{kind}"`
+       - `detail`: `f"{reason}: {snippet}"` if `snippet` else `reason`
+     - For each file-level blind spot in `coverage` across buckets `("unsupported", "unsupported file type")`, `("partial_parse", "partial parse")`, `("unreadable", "unreadable file")`, sorted ascending by path and deduplicated by `finding_id`, emit a verdict dict:
+       - `finding_id`: `f"blind_spot::{path}"`
+       - `var`: `None`, `boundary`: `"blind_spot"`, `verdict`: `"undecided"`, `required`: `None`, `decision`: `None`
+       - `evidence`: `[{"file": path, "line": 1, "fingerprint": item.get("fingerprint") or norm_fingerprint(f"{path}:{rule}")}]`
+       - `rule_id`: `f"core.blind_spot.{rule}"`
+       - `detail`: `f"{label} ({rule})"`
+   - Append these blind-spot verdicts after variable verdicts, then if `decisions` is provided, run `apply_decisions(verdicts, decisions)` before returning.
+   - Return the final `list[dict]` of verdicts.
 
 4. **Decision-aware CI exit code (`compute_exit_code`)**:
    - Inputs: `verdicts: list[dict]`, `coverage: dict`.
    - Raise `ValueError` if `verdicts` is not `list` of `dict` or `coverage` is not `dict`.
     - Return `0` iff:
-      - `coverage.get("unreadable_count", 0) == 0`, AND
-      - `coverage.get("undecided_count", 0) == 0`, AND
-      - `coverage.get("unsupported_count", 0) == 0`, AND
-      - `coverage.get("partial_parse_count", 0) == 0`, AND
+      - every blind spot reported in `coverage` (`unreadable_count + undecided_count + unsupported_count + partial_parse_count`) is accounted for by `"blind_spot"` verdicts in `verdicts` (i.e., `cov_blind_spot_total <= count(v["boundary"] == "blind_spot")`), AND
       - every verdict `v` either has `v.get("verdict") == "aligned"` OR has an active human decision (`isinstance(v.get("decision"), dict) and v["decision"].get("state") == "active"`).
    - Otherwise return `1`.
 

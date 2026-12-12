@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zunenv"
-version = "0.2.3"
+version = "0.3.0"
 description = "Type-checker for Env Vars — deterministic, zero-LLM, boundary-aware env & config checker"
 readme = "README.md"
 license = "Apache-2.0"

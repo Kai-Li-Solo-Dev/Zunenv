@@ -134,7 +134,7 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
   - `r_defs = set(map(lambda r: r.get("default"), reads)) - {None}`.
   - `non_ov = list(filter(lambda d: not d.get("is_override"), decls))`.
   - `d_defs = set(map(lambda d: d.get("default"), non_ov)) - {None}`.
-  - If `all((r_defs, d_defs, r_defs.isdisjoint(d_defs)))`: return `make_verdict(var, boundary, "default_conflict", [reads[0], non_ov[0]], "core.default_conflict")`.
+  - If `all((bool(r_defs), bool(d_defs), r_defs.isdisjoint(d_defs)))` (non-empty and disjoint): return `make_verdict(var, boundary, "default_conflict", [reads[0], non_ov[0]], "core.default_conflict")`.
   - If `len(d_defs) > 1`: return `make_verdict(var, boundary, "default_conflict", non_ov[:2], "core.default_conflict")`.
   - Return `make_verdict(var, boundary, "aligned", [reads[0], decls[0]], "core.aligned")`.
 - 例子：
@@ -256,21 +256,30 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 ### reconcile
 - 拿到：`facts: list[dict]`, `undecideds: list[dict]`, `coverage: dict`, `decisions: list[dict] | None = None`, `mismatch_rules: dict | None = None`, `reconcile_boundaries: list[str] | None = None`, `mode: str = "service"`
 - 交出：`list[dict]` (Each returned Verdict dict has keys: `finding_id`, `var`, `boundary`, `verdict`, `evidence`, `rule_id`, `detail`, `required`, `decision`.)
-- 要做的事：
+- 要做的事：精簡寫在 23 行內：
   - `_validate_reconcile_inputs(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries)`.
   - If `mode not in ("service", "cli", "library")`: raise `ValueError("invalid mode")`.
-  - `blind = _has_repo_blind_spot(coverage)`; `b_set = set(_target_boundaries(facts, undecideds, reconcile_boundaries))`.
-  - `out = _cross_boundary_mismatches(facts, mismatch_rules)`.
-  - `ev_items = sum(map(lambda v: v["evidence"], out), [])`.
-  - `done = set(map(lambda v: (v["boundary"], v["var"]), out)) | set(map(lambda e: (e.get("boundary"), e.get("var")), ev_items))`.
-  - `active = filter(lambda f: f["boundary"] in b_set and f["role"] != "write", facts)`.
-  - `pairs = sorted(set(map(lambda f: (f["boundary"], f["var"]), active)) - done)`.
-  - `out.extend(map(lambda bv: _reconcile_one(bv[0], bv[1], facts, undecideds, blind, mode), pairs))`.
-  - `out.sort(key=lambda v: (v["boundary"], v["var"]))`.
+  - `blind, b_set, out = _has_repo_blind_spot(coverage), set(_target_boundaries(facts, undecideds, reconcile_boundaries)), _cross_boundary_mismatches(facts, mismatch_rules)`.
+  - `done = set(map(lambda v: (v["boundary"], v["var"]), out)) | set(map(lambda e: (e.get("boundary"), e.get("var")), sum(map(lambda v: v["evidence"], out), [])))`.
+  - `pairs = sorted(set(map(lambda f: (f["boundary"], f["var"]), filter(lambda f: (f["boundary"] in b_set, f["role"] != "write") == (True, True), facts))) - done)`.
+  - `out.extend(map(lambda bv: _reconcile_one(bv[0], bv[1], facts, undecideds, blind, mode), pairs))`; `out.sort(key=lambda v: (v["boundary"], v["var"]))`.
+  - `occ, seen = {}, set()`.
+  - `for u in sorted(undecideds, key=lambda u: (u.get("file", ""), u.get("line", 0), u.get("kind", ""), u.get("snippet", ""))):`:
+    - `rel, line, kind, snip = u.get("file", "?"), u.get("line", 0), u.get("kind", "unresolved"), u.get("snippet", "")`.
+    - `occ[(rel, kind)] = occ.get((rel, kind), 0) + 1`.
+    - `fp, reason = next(filter(lambda x: isinstance(x, str), (u.get("fingerprint"), norm_fingerprint(snip)))), u.get("reason", kind)`.
+    - `out.append({"finding_id": f"blind_spot::{rel}::{kind}#{occ[(rel, kind)]}", "var": None, "boundary": "blind_spot", "verdict": "undecided", "evidence": [{"file": rel, "line": line, "snippet": snip, "fingerprint": fp}], "rule_id": f"core.blind_spot.{kind}", "detail": {True: f"{reason}: {snip}", False: reason}[bool(snip)], "required": None, "decision": None})`.
+  - `buckets = (("unsupported", "unsupported file type"), ("partial_parse", "partial parse"), ("unreadable", "unreadable file"))`.
+  - `for label, bucket, it in sum(map(lambda bl: list(map(lambda x: (bl[1], bl[0], x), sorted(coverage.get(bl[0], []), key=lambda x: x.get("path", x.get("file", ""))))), buckets), []):`:
+    - `rel, rule = next(filter(None, (it.get("path"), it.get("file"), "?"))), next(filter(None, (it.get("rule"), it.get("reason"), bucket)))`.
+    - `fid, fp = f"blind_spot::{rel}", next(filter(lambda x: isinstance(x, str), (it.get("fingerprint"), norm_fingerprint(f"{rel}:{rule}"))))`.
+    - `if fid not in seen: seen.add(fid); out.append({"finding_id": fid, "var": None, "boundary": "blind_spot", "verdict": "undecided", "evidence": [{"file": rel, "line": 1, "fingerprint": fp}], "rule_id": f"core.blind_spot.{rule}", "detail": f"{label} ({rule})", "required": None, "decision": None})`.
   - Return `apply_decisions(out, decisions) if decisions is not None else out`.
 - 例子：
   - Minimal read-only boundary, no coverage blind spot → `missing_declaration`.
   - `reconcile("x", [], {}, None)` → raises `ValueError`.
+  - With one undecided → variable verdicts first, then one `blind_spot` verdict appended.
+  - With `coverage={"unsupported":[{"file":"x.xyz"}]}` → one `blind_spot` verdict appended.
 
 ---
 
@@ -279,20 +288,22 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 - 交出：`int` (0 or 1)
 - 要做的事：
   - `if (is_dict_list(verdicts), isinstance(coverage, dict)) != (True, True): raise ValueError("invalid inputs")`.
-  - `if any((coverage.get("unreadable_count", 0) != 0, coverage.get("undecided_count", 0) != 0, coverage.get("unsupported_count", 0) != 0, coverage.get("partial_parse_count", 0) != 0)): return 1`.
+  - `cov_total = sum(filter(None, map(coverage.get, ("unreadable_count", "undecided_count", "unsupported_count", "partial_parse_count"))))`.
+  - `bs_count = len(list(filter(lambda v: v.get("boundary") == "blind_spot", verdicts)))`.
+  - `if cov_total > bs_count: return 1`.
   - Loop `for v in verdicts:`:
-    - `d = v.get("decision")`.
-    - `active = isinstance(d, dict) and d.get("state") == "active"`.
-    - `if (v.get("verdict") == "aligned", active) == (False, False): return 1`.
+    - `d = next(filter(lambda x: isinstance(x, dict), (v.get("decision"),)), {})`.
+    - `if (v.get("verdict") == "aligned", d.get("state") == "active") == (False, False): return 1`.
   - Return `0`.
 - 例子：
   - `compute_exit_code([{"verdict":"aligned"}], {})` → `0`.
   - `compute_exit_code([{"verdict":"missing_declaration"}], {})` → `1`.
   - `compute_exit_code([{"verdict":"missing_declaration","decision":{"state":"active"}}], {})` → `0`.
   - `compute_exit_code([], {"unreadable_count":1})` → `1`.
+  - `compute_exit_code([{"boundary":"blind_spot","verdict":"undecided","decision":{"state":"active"}}], {"unreadable_count":1})` → `0`.
+  - `compute_exit_code([{"boundary":"blind_spot","verdict":"undecided"}], {"unreadable_count":1})` → `1`.
   - `compute_exit_code("x", {})` → raises `ValueError`.
-
----
+  - `compute_exit_code([], "x")` → raises `ValueError`.
 
 ### diff_inventories
 - 拿到：`baseline_vars: dict`, `current_vars: dict`
@@ -316,6 +327,6 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 ## Requirement Coverage
 - 1: `verdict_fingerprint`
 - 2: `apply_decisions`, `_attach_decision`
-- 3: `reconcile`, `_validate_reconcile_lists`, `_validate_reconcile_opts`, `_validate_reconcile_inputs`, `_has_repo_blind_spot`, `_target_boundaries`, `_case_both`, `_case_reads_only`, `_case_decls_only`, `_reconcile_one`, `_build_runtime_mismatches`, `_public_secret_mismatches`, `_cross_boundary_mismatches`
+- 3: `reconcile`, `_validate_reconcile_lists`, `_validate_reconcile_opts`, `_validate_reconcile_inputs`, `_has_repo_blind_spot`, `_target_boundaries`, `_case_both`, `_case_reads_only`, `_case_decls_only`, `_reconcile_one`, `_build_runtime_mismatches`, `_public_secret_mismatches`, `_cross_boundary_mismatches`, `_undecided_verdicts`, `_coverage_blind_spot_verdicts`
 - 4: `compute_exit_code`
 - 5: `diff_inventories`

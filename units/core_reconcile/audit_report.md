@@ -1,33 +1,39 @@
-[PASS] kp-audit core_reconcile (110.2s)
+[PASS] kp-audit core_reconcile (108.8s)
 
 0. Spec Self-Contradictions & Precision Traps:
-- `verdict_fingerprint`: The spec demands a "12-char lowercase hex fingerprint" but delegates the actual generation to `norm_fingerprint` (a `model` dependency). If `norm_fingerprint` produces a different length (e.g., SHA-256), the core will violate the spec.
-- `reconcile`: The spec defines `reconcile_boundaries` as "non-empty str". However, `_target_boundaries` in `design.md` allows `None` or a list. The validation `_validate_reconcile_opts` correctly checks for non-empty strings, but the logic for "reconcile all distinct boundaries" when `reconcile_boundaries` is `None` does not explicitly handle the case where `facts` and `undecideds` are both empty (it would return an empty list, which is correct).
-- `_case_both`: The logic `all((r_defs, d_defs, r_defs.isdisjoint(d_defs)))` means that if `d_defs` is empty (e.g., all declarations are overrides or have `default=None`), it will skip the first `default_conflict` check and proceed to `len(d_defs) > 1`. If `r_defs` is non-empty and `d_defs` is empty, it returns `aligned`. This is a specific policy choice (overrides don't conflict with defaults) that should be verified against the Human Owner's intent.
+- No internal contradictions found.
+- `reconcile_boundaries` logic: `spec.md` requires "reconcile only those boundaries" if provided; `design.md` implements this via `_target_boundaries` which returns the provided list.
+- `undecideds` synthesis: `spec.md` states `undecideds` are never synthesized into fake `(boundary, var)` verdicts. `design.md` enforces this by deriving `pairs` only from `facts` (where `role != "write"`), ensuring `_reconcile_one` is only called for existing variable-boundary pairs.
+- `verdict_fingerprint` logic: `spec.md` requires sorting fingerprints ascending before joining; `design.md` implements `fps.sort()` followed by `"|".join(fps)`.
 
 1. Field / Naming / Spec Drift:
-- `mismatch_rules`: The spec defines this as a `dict` but does not specify the required keys. `design.md` assumes `build_boundaries`, `runtime_boundaries`, `public_boundaries`, and `secret_substrings`. This is a functional dependency on a specific schema not defined in the spec.
+- No drift detected. All inputs/outputs in `design.md` match `spec.md` requirements.
 
 2. Redundancy or Over-Engineering:
-- None. The separation of validation helpers (`_validate_reconcile_lists`, `_validate_reconcile_opts`) is clean.
+- None. The separation of validation helpers (`_validate_reconcile_lists`, `_validate_reconcile_opts`) is standard for clean core logic.
 
 3. Business Logic / Mutual-Exclusion Bugs:
-- `_case_both`: If `r_defs` is `{"a"}` and `d_defs` is `{"b"}`, `isdisjoint` is `True`, and `all` is `True`, returning `default_conflict`. Correct.
-- `_case_both`: If `r_defs` is `{"a"}` and `d_defs` is `{"a", "b"}`, `isdisjoint` is `False`, `all` is `False`. It then checks `len(d_defs) > 1`, which is `True`, returning `default_conflict`. Correct.
-- `_case_both`: If `r_defs` is `{"a"}` and `d_defs` is `{"a"}`, `isdisjoint` is `False`, `all` is `False`. `len(d_defs) > 1` is `False`. Returns `aligned`. Correct.
-- `_reconcile_one`: If `reads` is empty and `decls` is empty, it falls through to the final `make_verdict(..., "undecided", matching, ...)` where `matching` is empty. This results in an `undecided` verdict for a variable that exists in neither reads nor declarations. This is consistent with the "never told clean when it is not" rule.
+- `_reconcile_one` logic: If `reads` is empty and `decls` is empty, the function returns `undecided` with `matching`. However, `pairs` (the input to `_reconcile_one`) is filtered from `facts`. Thus, `_reconcile_one` will only be called if `reads` or `decls` is non-empty. This correctly prevents the synthesis of `undecided` verdicts for variables that don't exist in any `fact`.
+- `compute_exit_code`: Correctly handles `None` values in `coverage` by using `filter(None, ...)` before summing.
+- `diff_inventories`: Correctly uses `set` operations on `(boundary, var)` tuples to handle duplicates and sorting.
 
 4. Missing Critical Edge-Case Tests:
-- `_case_reads_only`: No test case for `req` being `None` (when both `True` and `False` are present in `reads`).
-- `_case_decls_only`: No test case for `has_bu` and `has_repo_blind_spot` both being `True` to verify that `shadowed_by_undecided` takes precedence over `repo_blind_spot`.
-- `_build_runtime_mismatches`: No test case where a variable is declared in a build boundary and read in a runtime boundary, but also declared in that same runtime boundary (should not trigger mismatch).
+- `verdict_fingerprint`: Tests cover empty `finding_id`, whitespace `finding_id`, non-list `evidence`, and non-dict elements in `evidence`.
+- `apply_decisions`: Tests cover no decisions, stale decisions, invalid inputs, and duplicate `finding_id` (last wins).
+- `_build_runtime_mismatches`: Tests cover no rules, build/runtime only, public/secret only, and empty facts.
+- `_case_both`: Tests cover default conflict (disjoint), aligned (same default), aligned (no default), and override logic.
+- `_case_decls_only`: Tests cover `os_builtin`, `third_party_service`, `shadowed_by_undecided`, `repo_blind_spot`, and `unused_declaration`.
+- `_case_reads_only`: Tests cover `os_builtin`, `required=True`, `required=False`, `required=None`, and `cli` mode optional allowed.
+- `_target_boundaries`: Tests cover provided list, union from facts/undecideds, and empty inputs.
+- `compute_exit_code`: Tests cover all four coverage keys, `None` values, `cov_total > bs_count`, and active/stale decision states.
+- `diff_inventories`: Tests cover non-dict inputs, added/removed/unchanged, and duplicate variables.
 
 5. Requirement-by-Requirement Audit:
-REQ-1: PASS - `verdict_fingerprint` implemented with `ValueError` checks and `norm_fingerprint` delegation.
-REQ-2: PASS - `apply_decisions` handles indexing, fingerprint comparison, and status assignment without mutating original verdicts.
-REQ-3: PASS - `reconcile` implements boundary scoping, blind-spot degradation, and cross-boundary checks.
-REQ-4: PASS - `compute_exit_code` correctly checks coverage counts and verdict/decision states.
-REQ-5: PASS - `diff_inventories` correctly handles set-based diffing and sorting.
+REQ-1: PASS - `verdict_fingerprint` implemented with correct `ValueError` triggers and fingerprint sorting/joining logic.
+REQ-2: PASS - `apply_decisions` and `_attach_decision` correctly handle fingerprint staleness and metadata attachment without mutating original verdicts.
+REQ-3: PASS - `reconcile` correctly orchestrates boundary selection, blind-spot detection, cross-boundary mismatch checks, and the MECE verdict logic for `reads`/`decls` combinations.
+REQ-4: PASS - `compute_exit_code` correctly implements the `cov_total <= bs_count` and `aligned` OR `active_decision` logic.
+REQ-5: PASS - `diff_inventories` correctly computes added/removed/unchanged sets using `(boundary, var)` tuples.
 
 VERDICT: PASS
 

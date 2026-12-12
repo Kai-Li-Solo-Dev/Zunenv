@@ -47,10 +47,11 @@ extra_external = ["MY_HOST_VAR"]
 ## GitHub Actions
 
 ```yaml
-- uses: actions/setup-python@v5
+- uses: actions/checkout@v4
+- uses: Kai-Li-Solo-Dev/Zunenv@v0.2.3
   with:
-    python-version: "3.12"
-- run: pip install zunenv && zunenv check .
+    path: .
+    # mode: service # 選填：service | cli | library
 ```
 
 ## 真實專案實測（`v0.2.1`，單次冷掃）
