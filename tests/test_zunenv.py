@@ -80,7 +80,7 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(by_fid["app_runtime::APP_DEBUG"], "default_conflict")
         self.assertEqual(by_fid["app_runtime::OPT_FLAG"], "default_conflict")
         self.assertNotIn("app_runtime::RUNTIME_WRITTEN", by_fid)
-        self.assertEqual(by_fid["ci::DEPLOY_TOKEN"], "undecided")
+        self.assertEqual(by_fid["ci::DEPLOY_TOKEN"], "aligned")
         self.assertEqual(by_fid["third_party_service::POSTGRES_PASSWORD"], "undecided")
         self.assertEqual(rep["third_party_consumed"], ["DB_PASS"])
         self.assertEqual(
@@ -193,6 +193,25 @@ class ZunenvE2ETest(unittest.TestCase):
 
         inv = cli.run_cli(["inventory", self.tmp, "--json"])
         self.assertEqual(inv["exit_code"], 0)
+
+    def test_os_builtin_decls_ci_secrets_and_undecided_exit_gate(self):
+        # 1. os_builtin declared only (e.g. Dockerfile ENV UV_COMPILE_BYTECODE=1) -> aligned
+        self._write("Dockerfile", "FROM python\nENV UV_COMPILE_BYTECODE=1\n")
+        self._write(
+            ".github/workflows/publish.yml",
+            "on: release\njobs:\n  p:\n    steps:\n      - uses: pypa/gh-action-pypi-publish@v1\n        with:\n          password: ${{ secrets.PYPI_TOKEN }}\n",
+        )
+        rep = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        v = {(x["boundary"], x["var"]): x["verdict"] for x in rep["verdicts"]}
+        self.assertEqual(v[("os_builtin", "UV_COMPILE_BYTECODE")], "aligned")
+        self.assertEqual(v[("ci", "PYPI_TOKEN")], "aligned")
+        self.assertEqual(rep["exit_code"], 0)
+
+        # 2. Dynamic read alone (no .env, verdicts empty) MUST still fail with exit_code == 1
+        self._write("dyn.py", "import os\nk = 'X'\nv = os.getenv(k)\n")
+        rep2 = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertGreater(rep2["coverage"]["undecided_count"], 0)
+        self.assertEqual(rep2["exit_code"], 1)
 
 
 if __name__ == "__main__":

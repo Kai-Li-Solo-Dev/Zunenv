@@ -37,7 +37,7 @@ Pure configuration & deployment file reader for `zunenv` (zero I/O, zero LLM, Py
 4. **GitHub Actions CI reader (`scan_ci`)**:
    - Signature: `scan_ci(rel_path: str, text: str, extra_external: list[str] | None = None) -> dict`.
    - Raise `ValueError` on invalid types/empty `rel_path`.
-   - Extract `${{\s*(?:secrets|vars|env)\.([A-Z][A-Z0-9_]*)\s*}}`; `boundary = "os_builtin"` if `is_builtin_var(var, extra_external)` else `"ci"`; emit `make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci")`.
+   - Extract `${{\s*(?:secrets|vars|env)\.([A-Z][A-Z0-9_]*)\s*}}`; `boundary = "os_builtin"` if `is_builtin_var(var, extra_external)` else `"ci"`; emit both `declare` and `read` (`required=False`, `source_rule="ci"`), since referencing `${{ secrets|vars|env.* }}` in a workflow (including under `with:`) consumes that variable.
    - Also parse workflow, job, and step `env:` YAML mapping blocks (`KEY: value` indented under `env:`): for each valid env var key `KEY`, emit both `declare` and `read` (`required=False`, `source_rule="ci_env"`) under `boundary = "os_builtin"` if `is_builtin_var(var, extra_external)` else `"ci"`, since CI `env:` entries are consumed by the executed step/job commands.
    - Return `{"facts": list[dict], "undecided": [], "partial_parse": []}`.
 

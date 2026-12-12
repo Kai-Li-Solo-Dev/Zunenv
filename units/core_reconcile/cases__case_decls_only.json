@@ -170,6 +170,41 @@
     "required": null,
     "decision": null
    }
+  },
+  {
+   "名字": "os_builtin_decls_only_aligned",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "UV_COMPILE_BYTECODE",
+    "os_builtin",
+    [
+     {
+      "file": "Dockerfile",
+      "line": 3
+     }
+    ],
+    [],
+    false,
+    true
+   ],
+   "預期": {
+    "finding_id": "os_builtin::UV_COMPILE_BYTECODE",
+    "var": "UV_COMPILE_BYTECODE",
+    "boundary": "os_builtin",
+    "verdict": "aligned",
+    "evidence": [
+     {
+      "file": "Dockerfile",
+      "line": 3
+     }
+    ],
+    "rule_id": "core.os_builtin_implicit",
+    "detail": "",
+    "required": null,
+    "decision": null
+   }
   }
  ]
 }

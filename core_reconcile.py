@@ -158,15 +158,15 @@ def _case_reads_only(var, boundary, reads):
 
 
 def _case_decls_only(var, boundary, decls, undecideds, has_bu, has_repo_blind_spot):
+    if boundary == "os_builtin":
+        return make_verdict(var, boundary, "aligned", decls, "core.os_builtin_implicit")
     if has_bu:
-        ev = decls + [u for u in undecideds if u.get("boundary") == boundary]
-        verdict, rule_id, detail = "undecided", "core.shadowed_by_undecided", "dynamic or unresolved reader in boundary"
+        ev = decls + list(filter(lambda u: u.get("boundary") == boundary, undecideds))
+        verdict, ev, rule_id, detail = "undecided", ev, "core.shadowed_by_undecided", "dynamic or unresolved reader in boundary"
     elif has_repo_blind_spot:
-        ev = decls
-        verdict, rule_id, detail = "undecided", "core.repo_blind_spot", "unsupported, partial, or unreadable files in coverage"
+        verdict, ev, rule_id, detail = "undecided", decls, "core.repo_blind_spot", "unsupported, partial, or unreadable files in coverage"
     else:
-        ev = decls
-        verdict, rule_id, detail = "unused_declaration", "core.unused_declaration", ""
+        verdict, ev, rule_id, detail = "unused_declaration", decls, "core.unused_declaration", ""
     return make_verdict(var, boundary, verdict, ev, rule_id, detail)
 
 
@@ -243,7 +243,7 @@ def reconcile(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_
 def compute_exit_code(verdicts, coverage):
     if (is_dict_list(verdicts), isinstance(coverage, dict)) != (True, True):
         raise ValueError("invalid inputs")
-    if coverage.get("unreadable_count", 0) != 0:
+    if any((coverage.get("unreadable_count", 0) != 0, coverage.get("undecided_count", 0) != 0)):
         return 1
     for v in verdicts:
         d = v.get("decision")

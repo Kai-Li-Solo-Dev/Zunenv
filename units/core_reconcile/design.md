@@ -165,8 +165,9 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 - 拿到：`var: str`, `boundary: str`, `decls: list[dict]`, `undecideds: list[dict]`, `has_bu: bool`, `has_repo_blind_spot: bool`
 - 交出：`dict` (verdict) (Verdict dict keys: `finding_id`, `var`, `boundary`, `verdict`, `evidence`, `rule_id`, `detail`, `required`, `decision` (evidence items carry `file`, `line`).)
 - 要做的事：
+  - If `boundary == "os_builtin"`: return `make_verdict(var, boundary, "aligned", decls, "core.os_builtin_implicit")`.
   - Select `(verdict, ev, rule_id, detail)` cleanly so there is only ONE `make_verdict(var, boundary, verdict, ev, rule_id, detail)` call at the end:
-    - If `has_bu`: `ev = decls + [u for u in undecideds if u.get("boundary") == boundary]`; `("undecided", ev, "core.shadowed_by_undecided", "dynamic or unresolved reader in boundary")`.
+    - If `has_bu`: `ev = decls + list(filter(lambda u: u.get("boundary") == boundary, undecideds))`; `("undecided", ev, "core.shadowed_by_undecided", "dynamic or unresolved reader in boundary")`.
     - Elif `has_repo_blind_spot`: `("undecided", decls, "core.repo_blind_spot", "unsupported, partial, or unreadable files in coverage")`.
     - Else: `("unused_declaration", decls, "core.unused_declaration", "")`.
   - Return `make_verdict(var, boundary, verdict, ev, rule_id, detail)`.
@@ -273,7 +274,7 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 - 交出：`int` (0 or 1)
 - 要做的事：
   - `if (is_dict_list(verdicts), isinstance(coverage, dict)) != (True, True): raise ValueError("invalid inputs")`.
-  - `if coverage.get("unreadable_count", 0) != 0: return 1`.
+  - `if any((coverage.get("unreadable_count", 0) != 0, coverage.get("undecided_count", 0) != 0)): return 1`.
   - Loop `for v in verdicts:`:
     - `d = v.get("decision")`.
     - `active = isinstance(d, dict) and d.get("state") == "active"`.

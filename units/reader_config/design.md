@@ -256,6 +256,7 @@
       - `var = m.group(1)`
       - `boundary = "os_builtin" if is_builtin_var(var, extra_external) else "ci"`
       - `facts.append(make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci"))`
+      - `facts.append(make_fact(var, boundary, "read", rel_path, idx, stripped, required=False, source_rule="ci"))`
   - for `idx, var, stripped` in `_ci_env_entries(text)`:
     - `boundary = "os_builtin" if is_builtin_var(var, extra_external) else "ci"`
     - `facts.append(make_fact(var, boundary, "declare", rel_path, idx, stripped, source_rule="ci_env"))`
