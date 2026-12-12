@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zunenv"
-version = "0.2.1"
-description = "Deterministic, boundary-aware static environment variable and deployment config checker"
+version = "0.2.2"
+description = "Type-checker for Env Vars — deterministic, zero-LLM, boundary-aware env & config checker"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"

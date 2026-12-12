@@ -1,6 +1,6 @@
 # Zunenv
 
-English | [繁體中文](README.zh-TW.md)
+English | [繁體中文](https://github.com/Kai-Li-Solo-Dev/Zunenv/blob/main/README.zh-TW.md)
 
 Deterministic, zero-LLM static checker for environment variables and deployment config.
 
@@ -65,7 +65,7 @@ extra_external = ["MY_HOST_VAR"]
 
 ## Architecture
 
-Two-layer design across 9 pure units (see [structure_map.md](structure_map.md)):
+Two-layer design across 9 pure units (see [structure_map.md](https://github.com/Kai-Li-Solo-Dev/Zunenv/blob/main/structure_map.md)):
 
 - **Fixed Core (`model.py`, `rules_default.py`, `core_reconcile.py`)** — MECE verdicts, boundary mismatch & default-conflict rules, fail-closed exit code, fingerprint-validated human decisions, and baseline diffing.
 - **Readers (`reader_python.py`, `reader_js_ts.py`, `reader_rust.py`, `reader_config.py`)** — zero-I/O extractors for Python AST, JS/TS, Rust, `.env`, `Dockerfile`, `compose*.yml`, and GitHub Actions.
@@ -73,4 +73,4 @@ Two-layer design across 9 pure units (see [structure_map.md](structure_map.md)):
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE). Built with [Zunft](https://github.com/Kai-Li-Solo-Dev/Zunft).
+Apache-2.0 — see [LICENSE](https://github.com/Kai-Li-Solo-Dev/Zunenv/blob/main/LICENSE). Built with [Zunft](https://github.com/Kai-Li-Solo-Dev/Zunft).
