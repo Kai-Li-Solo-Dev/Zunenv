@@ -2,33 +2,18 @@
  "函式": "compute_exit_code",
  "題": [
   {
-   "名字": "verdicts 不是 list of dict",
-   "reqs": [
-    4
-   ],
-   "參數": [
-    "notalist",
-    {}
-   ],
-   "預期": {
-    "丟出": "ValueError"
-   }
-  },
-  {
-   "名字": "coverage 不是 dict",
+   "名字": "empty_verdicts_empty_coverage_returns_zero",
    "reqs": [
     4
    ],
    "參數": [
     [],
-    "notadict"
+    {}
    ],
-   "預期": {
-    "丟出": "ValueError"
-   }
+   "預期": 0
   },
   {
-   "名字": "全部 aligned 且無 unreadable 回傳 0",
+   "名字": "aligned_verdict_returns_zero",
    "reqs": [
     4
    ],
@@ -43,7 +28,7 @@
    "預期": 0
   },
   {
-   "名字": "非 aligned 且無 decision 回傳 1",
+   "名字": "missing_declaration_without_decision_returns_one",
    "reqs": [
     4
    ],
@@ -58,7 +43,7 @@
    "預期": 1
   },
   {
-   "名字": "非 aligned 但有 active decision 回傳 0",
+   "名字": "missing_declaration_with_active_decision_returns_zero",
    "reqs": [
     4
    ],
@@ -76,7 +61,7 @@
    "預期": 0
   },
   {
-   "名字": "非 aligned 但有 stale decision 回傳 1",
+   "名字": "missing_declaration_with_stale_decision_returns_one",
    "reqs": [
     4
    ],
@@ -94,48 +79,7 @@
    "預期": 1
   },
   {
-   "名字": "unreadable_count > 0 即使全部 aligned 也回傳 1",
-   "reqs": [
-    4
-   ],
-   "參數": [
-    [
-     {
-      "verdict": "aligned"
-     }
-    ],
-    {
-     "unreadable_count": 1
-    }
-   ],
-   "預期": 1
-  },
-  {
-   "名字": "空 verdicts 且無 unreadable 回傳 0",
-   "reqs": [
-    4
-   ],
-   "參數": [
-    [],
-    {}
-   ],
-   "預期": 0
-  },
-  {
-   "名字": "空 verdicts 且 unreadable_count 1 回傳 1",
-   "reqs": [
-    4
-   ],
-   "參數": [
-    [],
-    {
-     "unreadable_count": 1
-    }
-   ],
-   "預期": 1
-  },
-  {
-   "名字": "decision 是 dict 但 state 不是 active 回傳 1",
+   "名字": "missing_declaration_with_none_decision_returns_one",
    "reqs": [
     4
    ],
@@ -143,9 +87,7 @@
     [
      {
       "verdict": "missing_declaration",
-      "decision": {
-       "state": "pending"
-      }
+      "decision": null
      }
     ],
     {}
@@ -153,7 +95,7 @@
    "預期": 1
   },
   {
-   "名字": "decision 不是 dict 回傳 1",
+   "名字": "missing_declaration_with_non_dict_decision_returns_one",
    "reqs": [
     4
    ],
@@ -169,7 +111,176 @@
    "預期": 1
   },
   {
-   "名字": "多個 verdicts 其中一個非 aligned 但有 active decision 回傳 0",
+   "名字": "coverage_unreadable_count_without_blind_spot_returns_one",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {
+     "unreadable_count": 1
+    }
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "coverage_unreadable_count_with_blind_spot_active_decision_returns_zero",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "boundary": "blind_spot",
+      "verdict": "undecided",
+      "decision": {
+       "state": "active"
+      }
+     }
+    ],
+    {
+     "unreadable_count": 1
+    }
+   ],
+   "預期": 0
+  },
+  {
+   "名字": "coverage_unreadable_count_with_blind_spot_no_decision_returns_one",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "boundary": "blind_spot",
+      "verdict": "undecided"
+     }
+    ],
+    {
+     "unreadable_count": 1
+    }
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "coverage_partial_parse_count_without_blind_spot_returns_one",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {
+     "partial_parse_count": 1
+    }
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "coverage_unsupported_count_without_blind_spot_returns_one",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {
+     "unsupported_count": 1
+    }
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "coverage_undecided_count_without_blind_spot_returns_one",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {
+     "undecided_count": 1
+    }
+   ],
+   "預期": 1
+  },
+  {
+   "名字": "coverage_all_four_keys_sum_four_with_four_blind_spots_active_returns_zero",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "boundary": "blind_spot",
+      "verdict": "undecided",
+      "decision": {
+       "state": "active"
+      }
+     },
+     {
+      "boundary": "blind_spot",
+      "verdict": "undecided",
+      "decision": {
+       "state": "active"
+      }
+     },
+     {
+      "boundary": "blind_spot",
+      "verdict": "undecided",
+      "decision": {
+       "state": "active"
+      }
+     },
+     {
+      "boundary": "blind_spot",
+      "verdict": "undecided",
+      "decision": {
+       "state": "active"
+      }
+     }
+    ],
+    {
+     "unreadable_count": 1,
+     "undecided_count": 1,
+     "unsupported_count": 1,
+     "partial_parse_count": 1
+    }
+   ],
+   "預期": 0
+  },
+  {
+   "名字": "coverage_none_values_treated_as_zero_returns_zero",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [],
+    {
+     "unreadable_count": null,
+     "undecided_count": 0
+    }
+   ],
+   "預期": 0
+  },
+  {
+   "名字": "cov_total_less_than_blind_spot_count_returns_zero",
+   "reqs": [
+    4
+   ],
+   "參數": [
+    [
+     {
+      "boundary": "blind_spot",
+      "verdict": "undecided",
+      "decision": {
+       "state": "active"
+      }
+     }
+    ],
+    {}
+   ],
+   "預期": 0
+  },
+  {
+   "名字": "mixed_aligned_and_non_aligned_with_active_decision_returns_zero",
    "reqs": [
     4
    ],
@@ -190,7 +301,7 @@
    "預期": 0
   },
   {
-   "名字": "多個 verdicts 其中一個非 aligned 且無 decision 回傳 1",
+   "名字": "mixed_aligned_and_non_aligned_without_decision_returns_one",
    "reqs": [
     4
    ],
@@ -208,50 +319,45 @@
    "預期": 1
   },
   {
-   "名字": "undecided_count_nonzero_returns_1",
+   "名字": "verdicts_not_list_raises_value_error",
    "reqs": [
     4
    ],
    "參數": [
-    [],
-    {
-     "unreadable_count": 0,
-     "undecided_count": 3
-    }
+    "x",
+    {}
    ],
-   "預期": 1
+   "預期": {
+    "丟出": "ValueError"
+   }
   },
   {
-   "名字": "unsupported_count_nonzero_returns_1",
+   "名字": "verdicts_list_of_non_dict_raises_value_error",
    "reqs": [
     4
    ],
    "參數": [
-    [],
-    {
-     "unreadable_count": 0,
-     "undecided_count": 0,
-     "unsupported_count": 1,
-     "partial_parse_count": 0
-    }
+    [
+     1
+    ],
+    {}
    ],
-   "預期": 1
+   "預期": {
+    "丟出": "ValueError"
+   }
   },
   {
-   "名字": "partial_parse_count_nonzero_returns_1",
+   "名字": "coverage_not_dict_raises_value_error",
    "reqs": [
     4
    ],
    "參數": [
     [],
-    {
-     "unreadable_count": 0,
-     "undecided_count": 0,
-     "unsupported_count": 0,
-     "partial_parse_count": 1
-    }
+    "x"
    ],
-   "預期": 1
+   "預期": {
+    "丟出": "ValueError"
+   }
   }
  ]
 }

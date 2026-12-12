@@ -2,7 +2,7 @@
  "函式": "_summarize",
  "題": [
   {
-   "名字": "empty verdicts",
+   "名字": "空清單全部為零",
    "reqs": [
     2
    ],
@@ -18,7 +18,7 @@
    }
   },
   {
-   "名字": "single aligned verdict",
+   "名字": "僅 aligned 不計入 drift",
    "reqs": [
     2
    ],
@@ -38,14 +38,17 @@
    }
   },
   {
-   "名字": "single drift verdict",
+   "名字": "drift 帶 stale decision 計入 drift 與 stale_decisions",
    "reqs": [
     2
    ],
    "參數": [
     [
      {
-      "verdict": "drift"
+      "verdict": "drift",
+      "decision": {
+       "state": "stale"
+      }
      }
     ]
    ],
@@ -53,32 +56,12 @@
     "aligned": 0,
     "drift": 1,
     "undecided": 0,
-    "decided": 0,
-    "stale_decisions": 0
+    "decided": 1,
+    "stale_decisions": 1
    }
   },
   {
-   "名字": "single undecided verdict",
-   "reqs": [
-    2
-   ],
-   "參數": [
-    [
-     {
-      "verdict": "undecided"
-     }
-    ]
-   ],
-   "預期": {
-    "aligned": 0,
-    "drift": 0,
-    "undecided": 1,
-    "decided": 0,
-    "stale_decisions": 0
-   }
-  },
-  {
-   "名字": "drift with non-stale decision",
+   "名字": "drift 帶 active decision 不計入 drift",
    "reqs": [
     2
    ],
@@ -94,23 +77,66 @@
    ],
    "預期": {
     "aligned": 0,
-    "drift": 1,
+    "drift": 0,
     "undecided": 0,
     "decided": 1,
     "stale_decisions": 0
    }
   },
   {
-   "名字": "drift with stale decision",
+   "名字": "undecided 無 decision 計入 undecided",
    "reqs": [
     2
    ],
    "參數": [
     [
      {
-      "verdict": "drift",
+      "verdict": "undecided"
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 0,
+    "drift": 0,
+    "undecided": 1,
+    "decided": 0,
+    "stale_decisions": 0
+   }
+  },
+  {
+   "名字": "undecided 帶 active decision 不計入 undecided",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "undecided",
       "decision": {
-       "state": "stale"
+       "state": "active"
+      }
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 0,
+    "drift": 0,
+    "undecided": 0,
+    "decided": 1,
+    "stale_decisions": 0
+   }
+  },
+  {
+   "名字": "decision 存在但 state 非 active 仍計入 drift",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "missing_declaration",
+      "decision": {
+       "state": "pending"
       }
      }
     ]
@@ -120,40 +146,11 @@
     "drift": 1,
     "undecided": 0,
     "decided": 1,
-    "stale_decisions": 1
+    "stale_decisions": 0
    }
   },
   {
-   "名字": "mixed verdicts with decisions",
-   "reqs": [
-    2
-   ],
-   "參數": [
-    [
-     {
-      "verdict": "aligned"
-     },
-     {
-      "verdict": "drift",
-      "decision": {
-       "state": "stale"
-      }
-     },
-     {
-      "verdict": "undecided"
-     }
-    ]
-   ],
-   "預期": {
-    "aligned": 1,
-    "drift": 1,
-    "undecided": 1,
-    "decided": 1,
-    "stale_decisions": 1
-   }
-  },
-  {
-   "名字": "aligned with stale decision",
+   "名字": "aligned 帶 stale decision 只計 aligned 與 decided/stale",
    "reqs": [
     2
    ],
@@ -172,6 +169,50 @@
     "drift": 0,
     "undecided": 0,
     "decided": 1,
+    "stale_decisions": 1
+   }
+  },
+  {
+   "名字": "混合多筆 verdict 統計",
+   "reqs": [
+    2
+   ],
+   "參數": [
+    [
+     {
+      "verdict": "aligned"
+     },
+     {
+      "verdict": "drift",
+      "decision": {
+       "state": "stale"
+      }
+     },
+     {
+      "verdict": "drift",
+      "decision": {
+       "state": "active"
+      }
+     },
+     {
+      "verdict": "undecided"
+     },
+     {
+      "verdict": "undecided",
+      "decision": {
+       "state": "active"
+      }
+     },
+     {
+      "verdict": "missing_declaration"
+     }
+    ]
+   ],
+   "預期": {
+    "aligned": 1,
+    "drift": 2,
+    "undecided": 1,
+    "decided": 3,
     "stale_decisions": 1
    }
   }

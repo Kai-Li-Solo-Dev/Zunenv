@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import sys
@@ -12,6 +13,17 @@ from store import walk_repo, load_config, load_decisions, save_decisions, load_b
 
 SUBCOMMANDS = ("check", "inventory", "scan", "decide", "clear")
 VALID_STATUSES = ("accepted", "ignored_optional", "external", "assigned_boundary")
+MAX_TEXT_ITEMS = 20
+
+
+def _enrich_fp(repo_path, item):
+    p = os.path.join(repo_path, *item["path"].split("/"))
+    try:
+        with open(p, "rb") as fh:
+            fp = hashlib.sha256(fh.read()).hexdigest()[:12]
+        return {**item, "fingerprint": fp}
+    except OSError:
+        return dict(item)
 
 
 def _validate_argv(argv):
@@ -159,26 +171,21 @@ def _current_vars(facts):
 def _summarize(verdicts):
     counts = {"aligned": 0, "drift": 0, "undecided": 0, "decided": 0, "stale_decisions": 0}
     for v in verdicts:
-        vd = v.get("verdict")
-        if vd == "aligned":
-            counts["aligned"] += 1
-        elif vd == "undecided":
-            counts["undecided"] += 1
-        else:
-            counts["drift"] += 1
-        d = v.get("decision")
-        if d:
-            counts["decided"] += 1
-            if d.get("state") == "stale":
-                counts["stale_decisions"] += 1
+        vd, d = v.get("verdict"), v.get("decision")
+        st = d.get("state") if isinstance(d, dict) else None
+        counts["decided"] += int(isinstance(d, dict))
+        counts["stale_decisions"] += int(st == "stale")
+        counts["aligned"] += int(vd == "aligned")
+        counts["undecided"] += int((vd, st == "active") == ("undecided", False))
+        counts["drift"] += int((vd not in ("aligned", "undecided"), st == "active") == (True, False))
     return counts
 
 
-def analyze_repo(repo_path, mode):
+def analyze_repo(repo_path, mode=None):
     cfg = load_config(repo_path)
     eff_mode = cfg["mode"] if mode is None else mode
     walk = walk_repo(repo_path, exclude_dirs=cfg["exclude_dirs"], exclude_files=cfg["exclude_files"])
-    repo_name = os.path.basename(os.path.abspath(repo_path)) or "repo"
+    repo_name = next(filter(None, (os.path.basename(os.path.abspath(repo_path)), "repo")))
     facts, undecideds, partial_parse, third_party = [], [], [], []
     for f in walk["files"]:
         r = _scan_file(f, repo_name, cfg)
@@ -186,7 +193,8 @@ def analyze_repo(repo_path, mode):
         undecideds.extend(r.get("undecided", []))
         partial_parse.extend(r.get("partial_parse", []))
         third_party.extend(r.get("third_party_consumed", []))
-    coverage = make_coverage(walk["scanned"], walk["excluded"], walk["unsupported"], partial_parse, walk["unreadable"], len(undecideds))
+    unsup = list(map(lambda it: _enrich_fp(repo_path, it), walk["unsupported"]))
+    coverage = make_coverage(walk["scanned"], walk["excluded"], unsup, partial_parse, walk["unreadable"], len(undecideds))
     decisions, baseline = load_decisions(repo_path), load_baseline(repo_path)
     verdicts = reconcile(facts, undecideds, coverage, decisions=decisions, mismatch_rules=default_mismatch_rules(), reconcile_boundaries=cfg["reconcile_boundaries"], mode=eff_mode)
     current_vars, summary = _current_vars(facts), _summarize(verdicts)
@@ -199,24 +207,25 @@ def _format_json(report):
 
 
 def _format_text(report):
-    mode = next(filter(None, (report.get("mode"), "service")))
-    s = report["summary"]
+    mode, s = next(filter(None, (report.get("mode"), "service"))), report["summary"]
     lines = [f"zunenv: {report['repo']} (mode={mode}, exit {report['exit_code']})", f"aligned={s['aligned']} drift={s['drift']} undecided={s['undecided']} decided={s['decided']} stale_decisions={s['stale_decisions']}"]
-    for v in filter(lambda x: x.get("verdict") != "aligned", report["verdicts"]):
-        d = v.get("decision")
+    na = list(filter(lambda v: v.get("verdict") != "aligned", report["verdicts"]))
+    for v in na[:MAX_TEXT_ITEMS]:
+        fid, var, d = v.get("finding_id", "?"), v.get("var"), v.get("decision")
+        vtag, rtag = {True: f" ({var}@{v.get('boundary', '?')})", False: ""}[isinstance(var, str)], {True: " (required)", False: " (optional)"}.get(v.get("required"), "")
         dtag = "".join(map(lambda x: f" [decided:{x.get('status', '?')}/{x.get('state', '?')}]", filter(lambda x: isinstance(x, dict), (d,))))
-        loc = "".join(map(lambda e: f" {e['file']}:{e['line']}", filter(lambda e: "file" in e, v.get("evidence", [])[:1])))
+        loc = "".join(map(lambda e: f" {e['file']}:{e['line']}", filter(lambda e: ("file" in e, (var is None, fid == f"blind_spot::{e.get('file')}") != (True, True)) == (True, True), v.get("evidence", [])[:1])))
         detail = next(filter(None, (v.get("detail"), v.get("reason"))), "")
         dtail = {True: f" — {detail}", False: ""}[bool(detail)]
-        rtag = {True: " (required)", False: " (optional)"}.get(v.get("required"), "")
-        lines.append(f"[{v.get('verdict', '?')}] {v.get('finding_id', '?')} ({v.get('var', '?')}@{v.get('boundary', '?')}){rtag}{dtag}{loc}{dtail}")
-    cov, un = report["coverage"], report.get("undecided", [])
-    if any((cov.get("unsupported"), cov.get("unreadable"), cov.get("partial_parse"), un)):
-        lines.append(f"blind spots: unsupported={len(cov.get('unsupported', []))} unreadable={len(cov.get('unreadable', []))} partial_parse={len(cov.get('partial_parse', []))} dynamic_or_unresolved={len(un)}")
-        lines.extend(map(lambda u: f"  [undecided] {u.get('file', '?')}:{u.get('line', 0)} {u.get('snippet', '')} ({u.get('reason', '')})", un[:10]))
-    n = len(list(filter(lambda v: (v.get("verdict"), v.get("required")) == ("missing_declaration", False), report["verdicts"])))
-    if (report.get("mode"), n > 0) == ("service", True):
+        lines.append(f"[{v.get('verdict', '?')}] {fid}{vtag}{rtag}{dtag}{loc}{dtail}")
+    if len(na) > MAX_TEXT_ITEMS:
+        lines.append(f"... and {len(na) - MAX_TEXT_ITEMS} more (use --json to see all)")
+    n = len(list(filter(lambda v: (v.get("verdict"), v.get("required"), isinstance(v.get("decision"), dict) and v["decision"].get("state") == "active") == ("missing_declaration", False, False), na)))
+    if (mode, n > 0) == ("service", True):
         lines.append(f"hint: {n} optional read(s) (with defaults) flagged under mode=service (use --mode cli for CLI/library repos, or decide --status ignored_optional)")
+    if report["exit_code"] != 0:
+        parts = list(map(lambda kv: f"{s[kv[0]]} {kv[1]}", filter(lambda kv: bool(s[kv[0]]), (("drift", "drift"), ("undecided", "undecided"), ("stale_decisions", "stale_decision(s)")))))
+        lines.append("exit 1 caused by: " + next(filter(None, (", ".join(parts), "unresolved blind spots"))))
     return "\n".join(lines) + "\n"
 
 

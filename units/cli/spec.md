@@ -30,10 +30,12 @@ Top-level CLI orchestration and output formatting for `zunenv`. Connects `store`
      - `"ci"` → `scan_ci(path, text, cfg["extra_external"])`
      where `base_boundary = "test" if is_test_path(path) else "app_runtime"`.
    - Collects all `facts`, `undecideds`, `partial_parse` entries, and `third_party_consumed` vars across files.
-   - Builds `coverage = make_coverage(walk["scanned"], walk["excluded"], walk["unsupported"], walk["unreadable"], partial_parse)`.
+   - Before building `coverage`, enrich each entry in `walk["unsupported"]` with a content `"fingerprint"` (`sha256` hex prefix `[:12]` of the file bytes under `repo_path`, omitting `"fingerprint"` if unreadable) so file-level blind-spot decisions go `stale` when the file content changes.
+   - Builds `coverage = make_coverage(walk["scanned"], walk["excluded"], enriched_unsupported, partial_parse, walk["unreadable"], len(undecideds))`.
    - Loads `decisions = load_decisions(repo_path)` and `baseline = load_baseline(repo_path)`.
    - Resolves `eff_mode = cfg["mode"] if mode is None else mode`.
    - Runs `verdicts = reconcile(facts, undecideds, coverage, decisions=decisions, mismatch_rules=default_mismatch_rules(), reconcile_boundaries=cfg["reconcile_boundaries"], mode=eff_mode)`.
+   - Computes `summary` via `_summarize(verdicts)` where `aligned` counts `verdict == "aligned"`, `decided` counts verdicts with a non-`None` decision dict, `stale_decisions` counts decisions with `state == "stale"`, and `drift` / `undecided` count ONLY unresolved non-aligned verdicts (those without an `active` decision), so `exit_code == 0` iff `drift == 0 and undecided == 0 and stale_decisions == 0`.
    - Computes `exit_code = compute_exit_code(verdicts, coverage)`.
    - Computes `baseline_diff = diff_inventories(baseline.get("vars", {}), current_vars)` if `baseline` is not `None`, else `None`, where `current_vars` maps each boundary to its sorted unique `var` names.
    - Returns dict with keys: `repo`, `mode`, `verdicts`, `undecided`, `coverage`, `summary`, `exit_code`, `stale_decisions`, `third_party_consumed`, `baseline_diff`, `vars` (`current_vars`).
@@ -43,10 +45,14 @@ Top-level CLI orchestration and output formatting for `zunenv`. Connects `store`
    - If `as_json` is `True`: return `json.dumps(report, indent=2, sort_keys=True) + "\n"`.
    - Otherwise return concise plain text showing:
      - Header line: `zunenv: <repo> (mode=<mode>, exit <exit_code>)` (defaulting `mode` to `"service"` if omitted)
-     - Summary line with counts of `aligned`, `drift`, `undecided`, `decided`, `stale_decisions`
-     - One line per non-aligned verdict: `[STATUS] <finding_id> (<var>@<boundary>)[ (required)|(optional)][ [decided:<status>/<state>]][ <file>:<line>][ — <detail>]` where `<detail>` reads `v.get("detail") or v.get("reason", "")`
-     - Coverage blind-spot line if `unsupported`, `unreadable`, `partial_parse`, or `undecided` is non-empty (including `dynamic_or_unresolved=<N>` and up to the first 10 dynamic/unresolved items with `file:line snippet (reason)`).
-     - Optional hint line: when `report.get("mode") == "service"` and there are `N > 0` verdicts with `verdict == "missing_declaration"` and `required is False`, append `hint: <N> optional read(s) (with defaults) flagged under mode=service (use --mode cli for CLI/library repos, or decide --status ignored_optional)`.
+     - Summary line with counts of `aligned`, `drift`, `undecided`, `decided`, `stale_decisions` (where `drift` and `undecided` reflect unresolved items only)
+     - Up to the first 20 non-aligned verdicts (both env-var verdicts and unified `blind_spot` verdicts):
+       - For env-var verdicts (`var` is a string): `[STATUS] <finding_id> (<var>@<boundary>)[ (required)|(optional)][ [decided:<status>/<state>]][ <file>:<line>][ — <detail>]`
+       - For blind-spot verdicts (`var` is `None`): `[STATUS] <finding_id>[ [decided:<status>/<state>]][ <file>:<line>][ — <detail>]`, omitting `<file>:<line>` when `<finding_id> == f"blind_spot::{file}"` so the path is not printed twice.
+       - `<detail>` reads `v.get("detail") or v.get("reason", "")`.
+     - If there are more than 20 non-aligned verdicts, append `... and <extra> more (use --json to see all)`.
+     - Optional hint line: when `report.get("mode") == "service"` and there are `N > 0` unresolved verdicts with `verdict == "missing_declaration"` and `required is False` (without an active decision), append `hint: <N> optional read(s) (with defaults) flagged under mode=service (use --mode cli for CLI/library repos, or decide --status ignored_optional)`.
+     - If `report["exit_code"] != 0`, append a final cause line `exit 1 caused by: <causes>` joining only non-zero parts among `<drift> drift`, `<undecided> undecided`, `<stale_decisions> stale_decision(s)` (or `unresolved blind spots` if all three are 0).
 
 4. **Command execution (`run_cli`, `main`)**:
    - `run_cli(argv: list[str]) -> dict`:

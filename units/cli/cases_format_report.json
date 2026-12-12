@@ -70,7 +70,7 @@
     },
     false
    ],
-   "預期": "zunenv: r (mode=service, exit 1)\naligned=0 drift=1 undecided=0 decided=0 stale_decisions=0\n[drift] f1 (DB@app_runtime) — mismatch\n"
+   "預期": "zunenv: r (mode=service, exit 1)\naligned=0 drift=1 undecided=0 decided=0 stale_decisions=0\n[drift] f1 (DB@app_runtime) — mismatch\nexit 1 caused by: 1 drift\n"
   }
  ]
 }

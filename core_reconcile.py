@@ -176,27 +176,35 @@ def reconcile(facts, undecideds, coverage, decisions=None, mismatch_rules=None, 
     _validate_reconcile_inputs(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries)
     if mode not in ("service", "cli", "library"):
         raise ValueError("invalid mode")
-    blind = _has_repo_blind_spot(coverage)
-    b_set = set(_target_boundaries(facts, undecideds, reconcile_boundaries))
-    out = _cross_boundary_mismatches(facts, mismatch_rules)
-    ev_items = sum(map(lambda v: v["evidence"], out), [])
-    done = set(map(lambda v: (v["boundary"], v["var"]), out)) | set(map(lambda e: (e.get("boundary"), e.get("var")), ev_items))
-    active = filter(lambda f: f["boundary"] in b_set and f["role"] != "write", facts)
-    pairs = sorted(set(map(lambda f: (f["boundary"], f["var"]), active)) - done)
+    blind, b_set, out = _has_repo_blind_spot(coverage), set(_target_boundaries(facts, undecideds, reconcile_boundaries)), _cross_boundary_mismatches(facts, mismatch_rules)
+    done = set(map(lambda v: (v["boundary"], v["var"]), out)) | set(map(lambda e: (e.get("boundary"), e.get("var")), sum(map(lambda v: v["evidence"], out), [])))
+    pairs = sorted(set(map(lambda f: (f["boundary"], f["var"]), filter(lambda f: (f["boundary"] in b_set, f["role"] != "write") == (True, True), facts))) - done)
     out.extend(map(lambda bv: _reconcile_one(bv[0], bv[1], facts, undecideds, blind, mode), pairs))
     out.sort(key=lambda v: (v["boundary"], v["var"]))
+    occ, seen = {}, set()
+    for u in sorted(undecideds, key=lambda u: (u.get("file", ""), u.get("line", 0), u.get("kind", ""), u.get("snippet", ""))):
+        rel, line, kind, snip = u.get("file", "?"), u.get("line", 0), u.get("kind", "unresolved"), u.get("snippet", "")
+        occ[(rel, kind)] = occ.get((rel, kind), 0) + 1
+        fp, reason = next(filter(lambda x: isinstance(x, str), (u.get("fingerprint"), norm_fingerprint(snip)))), u.get("reason", kind)
+        out.append({"finding_id": f"blind_spot::{rel}::{kind}#{occ[(rel, kind)]}", "var": None, "boundary": "blind_spot", "verdict": "undecided", "evidence": [{"file": rel, "line": line, "snippet": snip, "fingerprint": fp}], "rule_id": f"core.blind_spot.{kind}", "detail": {True: f"{reason}: {snip}", False: reason}[bool(snip)], "required": None, "decision": None})
+    buckets = (("unsupported", "unsupported file type"), ("partial_parse", "partial parse"), ("unreadable", "unreadable file"))
+    for label, bucket, it in sum(map(lambda bl: list(map(lambda x: (bl[1], bl[0], x), sorted(coverage.get(bl[0], []), key=lambda x: x.get("path", x.get("file", ""))))), buckets), []):
+        rel, rule = next(filter(None, (it.get("path"), it.get("file"), "?"))), next(filter(None, (it.get("rule"), it.get("reason"), bucket)))
+        fid, fp = f"blind_spot::{rel}", next(filter(lambda x: isinstance(x, str), (it.get("fingerprint"), norm_fingerprint(f"{rel}:{rule}"))))
+        if fid not in seen: seen.add(fid); out.append({"finding_id": fid, "var": None, "boundary": "blind_spot", "verdict": "undecided", "evidence": [{"file": rel, "line": 1, "fingerprint": fp}], "rule_id": f"core.blind_spot.{rule}", "detail": f"{label} ({rule})", "required": None, "decision": None})
     return apply_decisions(out, decisions) if decisions is not None else out
 
 
 def compute_exit_code(verdicts, coverage):
     if (is_dict_list(verdicts), isinstance(coverage, dict)) != (True, True):
         raise ValueError("invalid inputs")
-    if any((coverage.get("unreadable_count", 0) != 0, coverage.get("undecided_count", 0) != 0, coverage.get("unsupported_count", 0) != 0, coverage.get("partial_parse_count", 0) != 0)):
+    cov_total = sum(filter(None, map(coverage.get, ("unreadable_count", "undecided_count", "unsupported_count", "partial_parse_count"))))
+    bs_count = len(list(filter(lambda v: v.get("boundary") == "blind_spot", verdicts)))
+    if cov_total > bs_count:
         return 1
     for v in verdicts:
-        d = v.get("decision")
-        active = isinstance(d, dict) and d.get("state") == "active"
-        if (v.get("verdict") == "aligned", active) == (False, False):
+        d = next(filter(lambda x: isinstance(x, dict), (v.get("decision"),)), {})
+        if (v.get("verdict") == "aligned", d.get("state") == "active") == (False, False):
             return 1
     return 0
 

@@ -83,10 +83,10 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(by_fid["ci::DEPLOY_TOKEN"], "aligned")
         self.assertEqual(by_fid["third_party_service::POSTGRES_PASSWORD"], "aligned")
         self.assertEqual(rep["third_party_consumed"], ["DB_PASS"])
-        self.assertEqual(
-            rep["coverage"]["unsupported"],
-            [{"path": "deploy.sh", "rule": "unsupported_shell"}],
-        )
+        self.assertEqual(len(rep["coverage"]["unsupported"]), 1)
+        self.assertEqual(rep["coverage"]["unsupported"][0]["path"], "deploy.sh")
+        self.assertEqual(rep["coverage"]["unsupported"][0]["rule"], "unsupported_shell")
+        self.assertEqual(len(rep["coverage"]["unsupported"][0]["fingerprint"]), 12)
 
         # decide & clear
         d_res = cli.run_cli(
@@ -291,13 +291,13 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(len(rep_srv["undecided"]), 1)
         self.assertEqual(rep_srv["undecided"][0]["file"], "app.py")
 
-        # Text output includes file:line, (required)/(optional), and dynamic lookup list
+        # Text output includes file:line, (required)/(optional), unified blind_spot ID, and exit-1 cause
         txt = cli.run_cli(["check", self.tmp])["stdout"]
         self.assertIn("app.py:4", txt)
         self.assertIn("(required)", txt)
         self.assertIn("(optional)", txt)
-        self.assertIn("dynamic_or_unresolved=1", txt)
-        self.assertIn("[undecided] app.py:6", txt)
+        self.assertIn("[undecided] blind_spot::app.py::dynamic_os.getenv#1 app.py:6", txt)
+        self.assertIn("exit 1 caused by: 2 drift, 1 undecided", txt)
 
         # CLI mode: OPT_TIMEOUT becomes aligned, REQ_SECRET stays missing_declaration
         res_cli = cli.run_cli(["check", self.tmp, "--mode", "cli", "--json"])
@@ -390,6 +390,38 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(rep2["summary"]["stale_decisions"], 0)
         txt2 = cli.run_cli(["check", self.tmp])["stdout"]
         self.assertIn("[decided:accepted/active]", txt2)
+
+    def test_v030_unified_blind_spot_decide_line_shift_and_stale(self):
+        self._write("app.py", "import os\ndef f(k):\n    return os.environ[k]\n")
+        self._write("deploy.sh", "#!/bin/sh\necho ok\n")
+        rep1 = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep1["exit_code"], 1)
+        self.assertEqual(rep1["summary"]["undecided"], 2)
+        fids = sorted(v["finding_id"] for v in rep1["verdicts"] if v["boundary"] == "blind_spot")
+        self.assertEqual(fids, ["blind_spot::app.py::dynamic_os_environ_read#1", "blind_spot::deploy.sh"])
+
+        # Decide both blind spots -> exit 0 and undecided=0
+        for fid in fids:
+            r = cli.run_cli(["decide", self.tmp, fid, "--status", "accepted", "--reason", "reviewed"])
+            self.assertEqual(r["exit_code"], 0)
+        rep2 = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep2["exit_code"], 0)
+        self.assertEqual(rep2["summary"]["undecided"], 0)
+        self.assertEqual(rep2["summary"]["decided"], 2)
+        self.assertEqual(rep2["summary"]["stale_decisions"], 0)
+
+        # Insert 3 comment lines at top of app.py -> line shift must NOT invalidate decision
+        self._write("app.py", "# c1\n# c2\n# c3\nimport os\ndef f(k):\n    return os.environ[k]\n")
+        rep3 = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep3["exit_code"], 0)
+        self.assertEqual(rep3["summary"]["stale_decisions"], 0)
+
+        # Edit deploy.sh content -> only deploy.sh becomes stale and flips exit_code back to 1
+        self._write("deploy.sh", "#!/bin/sh\necho changed\n")
+        rep4 = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(rep4["exit_code"], 1)
+        self.assertEqual(rep4["summary"]["undecided"], 1)
+        self.assertEqual(rep4["summary"]["stale_decisions"], 1)
 
 
 if __name__ == "__main__":

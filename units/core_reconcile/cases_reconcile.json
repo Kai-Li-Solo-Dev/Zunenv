@@ -394,6 +394,24 @@
      "detail": "declared with no read in scanned files; marked undecided due to dynamic/unresolved reader in boundary",
      "required": null,
      "decision": null
+    },
+    {
+     "finding_id": "blind_spot::?::unresolved#1",
+     "var": null,
+     "boundary": "blind_spot",
+     "verdict": "undecided",
+     "evidence": [
+      {
+       "file": "?",
+       "line": 0,
+       "snippet": "",
+       "fingerprint": "e3b0c44298fc"
+      }
+     ],
+     "rule_id": "core.blind_spot.unresolved",
+     "detail": "dynamic",
+     "required": null,
+     "decision": null
     }
    ]
   },
@@ -442,6 +460,23 @@
      ],
      "rule_id": "core.repo_blind_spot",
      "detail": "declared with no read in scanned files; marked undecided due to unsupported/partial/unreadable files in repo",
+     "required": null,
+     "decision": null
+    },
+    {
+     "finding_id": "blind_spot::x",
+     "var": null,
+     "boundary": "blind_spot",
+     "verdict": "undecided",
+     "evidence": [
+      {
+       "file": "x",
+       "line": 1,
+       "fingerprint": "350493ecd741"
+      }
+     ],
+     "rule_id": "core.blind_spot.unsupported",
+     "detail": "unsupported file type (unsupported)",
      "required": null,
      "decision": null
     }
@@ -1385,6 +1420,23 @@
      ],
      "rule_id": "core.repo_blind_spot",
      "detail": "declared with no read in scanned files; marked undecided due to unsupported/partial/unreadable files in repo",
+     "required": null,
+     "decision": null
+    },
+    {
+     "finding_id": "blind_spot::x",
+     "var": null,
+     "boundary": "blind_spot",
+     "verdict": "undecided",
+     "evidence": [
+      {
+       "file": "x",
+       "line": 1,
+       "fingerprint": "0677f0aee38f"
+      }
+     ],
+     "rule_id": "core.blind_spot.unreadable",
+     "detail": "unreadable file (unreadable)",
      "required": null,
      "decision": null
     }
