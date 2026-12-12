@@ -211,7 +211,7 @@ def _summarize(verdicts):
         d = v.get("decision")
         if d:
             counts["decided"] += 1
-            if d.get("stale"):
+            if d.get("state") == "stale":
                 counts["stale_decisions"] += 1
     return counts
 
