@@ -1,62 +1,8 @@
-try:
-    from model import (
-        is_nonempty_str,
-        is_dict_list,
-        norm_fingerprint,
-        make_verdict,
-    )
-except ModuleNotFoundError:
-    import hashlib as _hl
-    import re as _re
+import hashlib
+from model import is_nonempty_str, is_dict_list, norm_fingerprint, make_verdict
 
-    _ENV_RE = _re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-    _VERDICTS = frozenset({
-        "aligned", "missing_declaration", "unused_declaration",
-        "default_conflict", "boundary_mismatch", "undecided",
-    })
-
-    def is_nonempty_str(value):
-        return isinstance(value, str) and bool(value.strip())
-
-    def is_dict_list(value):
-        return isinstance(value, list) and all(isinstance(x, dict) for x in value)
-
-    def norm_fingerprint(text):
-        if not isinstance(text, str):
-            raise ValueError("text must be str")
-        return _hl.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()[:12]
-
-    def make_verdict(var, boundary, verdict, evidence, rule_id, detail="", required=None, decision=None):
-        if not (isinstance(var, str) and bool(_ENV_RE.match(var))):
-            raise ValueError("invalid var")
-        if not is_nonempty_str(boundary):
-            raise ValueError("invalid boundary")
-        if not is_nonempty_str(rule_id):
-            raise ValueError("invalid rule_id")
-        if not (isinstance(verdict, str) and verdict in _VERDICTS):
-            raise ValueError("invalid verdict")
-        if not isinstance(detail, str):
-            raise ValueError("invalid detail")
-        if required is not None and not isinstance(required, bool):
-            raise ValueError("invalid required")
-        if not is_dict_list(evidence):
-            raise ValueError("invalid evidence")
-        if decision is not None and not isinstance(decision, dict):
-            raise ValueError("invalid decision")
-        if verdict != "aligned" and len(evidence) == 0:
-            raise ValueError("non-aligned verdict needs evidence")
-        b = boundary.strip()
-        return {
-            "finding_id": f"{b}::{var}",
-            "var": var,
-            "boundary": b,
-            "verdict": verdict,
-            "evidence": list(evidence),
-            "rule_id": rule_id.strip(),
-            "detail": detail,
-            "required": required,
-            "decision": decision,
-        }
+DETAIL_SHADOWED = "declared with no read in scanned files; marked undecided due to dynamic/unresolved reader in boundary"
+DETAIL_REPO_BLIND = "declared with no read in scanned files; marked undecided due to unsupported/partial/unreadable files in repo"
 
 
 def verdict_fingerprint(finding_id, evidence):
@@ -159,23 +105,15 @@ def _case_reads_only(var, boundary, reads, mode="service"):
     return make_verdict(var, boundary, "missing_declaration", sorted_reads, "core.missing_declaration", required=req)
 
 
-def _case_decls_only(var, boundary, decls, undecideds, has_bu, has_repo_blind_spot):
-    implicit_rules = {
-        "os_builtin": "core.os_builtin_implicit",
-        "third_party_service": "core.third_party_implicit",
-    }
+def _case_decls_only(var, boundary, decls, has_bu, has_repo_blind_spot):
+    implicit_rules = {"os_builtin": "core.os_builtin_implicit", "third_party_service": "core.third_party_implicit"}
     if boundary in implicit_rules:
         return make_verdict(var, boundary, "aligned", decls, implicit_rules[boundary])
     if has_bu:
-        ev = decls + list(filter(lambda u: u.get("boundary") == boundary, undecideds))
-        verdict, rule_id, detail = "undecided", "core.shadowed_by_undecided", "dynamic or unresolved reader in boundary"
-    elif has_repo_blind_spot:
-        ev = decls
-        verdict, rule_id, detail = "undecided", "core.repo_blind_spot", "unsupported, partial, or unreadable files in coverage"
-    else:
-        ev = decls
-        verdict, rule_id, detail = "unused_declaration", "core.unused_declaration", ""
-    return make_verdict(var, boundary, verdict, ev, rule_id, detail)
+        return make_verdict(var, boundary, "undecided", decls, "core.shadowed_by_undecided", DETAIL_SHADOWED)
+    if has_repo_blind_spot:
+        return make_verdict(var, boundary, "undecided", decls, "core.repo_blind_spot", DETAIL_REPO_BLIND)
+    return make_verdict(var, boundary, "unused_declaration", decls, "core.unused_declaration")
 
 
 def _reconcile_one(boundary, var, facts, undecideds, has_repo_blind_spot, mode="service"):
@@ -188,8 +126,8 @@ def _reconcile_one(boundary, var, facts, undecideds, has_repo_blind_spot, mode="
         return _case_reads_only(var, boundary, reads, mode)
     matching = list(filter(lambda u: u.get("boundary") == boundary, undecideds))
     if decls:
-        return _case_decls_only(var, boundary, decls, undecideds, bool(matching), has_repo_blind_spot)
-    return make_verdict(var, boundary, "undecided", matching, "core.shadowed_by_undecided", detail="dynamic or unresolved reader in boundary")
+        return _case_decls_only(var, boundary, decls, bool(matching), has_repo_blind_spot)
+    return make_verdict(var, boundary, "undecided", matching, "core.shadowed_by_undecided", DETAIL_SHADOWED)
 
 
 def _build_runtime_mismatches(facts, build_boundaries, runtime_boundaries):
@@ -234,7 +172,7 @@ def _cross_boundary_mismatches(facts, mismatch_rules):
     return a + c
 
 
-def reconcile(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries, mode):
+def reconcile(facts, undecideds, coverage, decisions=None, mismatch_rules=None, reconcile_boundaries=None, mode="service"):
     _validate_reconcile_inputs(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries)
     if mode not in ("service", "cli", "library"):
         raise ValueError("invalid mode")

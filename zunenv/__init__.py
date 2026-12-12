@@ -10,7 +10,7 @@ from zunenv._loader import load_cli
 try:
     __version__ = importlib.metadata.version("zunenv")
 except importlib.metadata.PackageNotFoundError:
-    __version__ = "0.2.1"
+    __version__ = "0.2.3"
 
 __all__ = ["__version__", "main", "run_cli"]
 

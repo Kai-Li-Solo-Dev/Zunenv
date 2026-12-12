@@ -488,7 +488,7 @@
     "facts": [
      {
       "var": "PORT",
-      "boundary": "os_builtin",
+      "boundary": "app_runtime",
       "role": "read",
       "file": "app.py",
       "line": 2,
@@ -552,7 +552,7 @@
     "facts": [
      {
       "var": "PORT",
-      "boundary": "os_builtin",
+      "boundary": "app_runtime",
       "role": "read",
       "file": "app.py",
       "line": 2,

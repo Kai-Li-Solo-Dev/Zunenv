@@ -164,20 +164,20 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 ---
 
 ### _case_decls_only
-- 拿到：`var: str`, `boundary: str`, `decls: list[dict]`, `undecideds: list[dict]`, `has_bu: bool`, `has_repo_blind_spot: bool`
+- 拿到：`var: str`, `boundary: str`, `decls: list[dict]`, `has_bu: bool`, `has_repo_blind_spot: bool`
 - 交出：`dict` (verdict) (Verdict dict keys: `finding_id`, `var`, `boundary`, `verdict`, `evidence`, `rule_id`, `detail`, `required`, `decision` (evidence items carry `file`, `line`).)
 - 要做的事：
   - `implicit_rules = {"os_builtin": "core.os_builtin_implicit", "third_party_service": "core.third_party_implicit"}`.
   - If `boundary in implicit_rules`: return `make_verdict(var, boundary, "aligned", decls, implicit_rules[boundary])`.
-  - Select `(verdict, ev, rule_id, detail)` cleanly so there is only ONE `make_verdict(var, boundary, verdict, ev, rule_id, detail)` call at the end:
-    - If `has_bu`: `ev = decls + list(filter(lambda u: u.get("boundary") == boundary, undecideds))`; `("undecided", ev, "core.shadowed_by_undecided", "dynamic or unresolved reader in boundary")`.
-    - Elif `has_repo_blind_spot`: `("undecided", decls, "core.repo_blind_spot", "unsupported, partial, or unreadable files in coverage")`.
-    - Else: `("unused_declaration", decls, "core.unused_declaration", "")`.
-  - Return `make_verdict(var, boundary, verdict, ev, rule_id, detail)`.
+  - If `has_bu`: return `make_verdict(var, boundary, "undecided", decls, "core.shadowed_by_undecided", DETAIL_SHADOWED)`.
+  - If `has_repo_blind_spot`: return `make_verdict(var, boundary, "undecided", decls, "core.repo_blind_spot", DETAIL_REPO_BLIND)`.
+  - Return `make_verdict(var, boundary, "unused_declaration", decls, "core.unused_declaration")`.
 - 例子：
-  - decls `[{"var":"X"}]`, `has_bu=True` → `undecided` with rule `core.shadowed_by_undecided`.
+  - decls `[{"var":"X"}]`, `has_bu=True` → `undecided` with rule `core.shadowed_by_undecided`, evidence `decls` only.
   - decls `[{"var":"X"}]`, `has_bu=False`, `has_repo_blind_spot=True` → `undecided` with rule `core.repo_blind_spot`.
   - decls `[{"var":"X"}]`, both False → `unused_declaration`.
+  - boundary `"os_builtin"` → `aligned` (`core.os_builtin_implicit`).
+  - boundary `"third_party_service"` → `aligned` (`core.third_party_implicit`).
 
 ---
 
@@ -191,12 +191,13 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
   - If `reads and decls`: return `_case_both(var, boundary, reads, decls)`.
   - If `reads`: return `_case_reads_only(var, boundary, reads, mode)`.
   - `matching = list(filter(lambda u: u.get("boundary") == boundary, undecideds))`.
-  - If `decls`: return `_case_decls_only(var, boundary, decls, undecideds, bool(matching), has_repo_blind_spot)`.
-  - Return `make_verdict(var, boundary, "undecided", matching, "core.shadowed_by_undecided", detail="dynamic or unresolved reader in boundary")`.
+  - If `decls`: return `_case_decls_only(var, boundary, decls, bool(matching), has_repo_blind_spot)`.
+  - Return `make_verdict(var, boundary, "undecided", matching, "core.shadowed_by_undecided", DETAIL_SHADOWED)`.
 - 例子：
   - facts with one read + one declare → `aligned`.
   - facts with only a read → `missing_declaration`.
   - facts with only a declare, no undecideds, no blind spot → `unused_declaration`.
+  - facts with only a declare, matching undecided present → `undecided` (`core.shadowed_by_undecided`), evidence `decls` only.
 
 ---
 

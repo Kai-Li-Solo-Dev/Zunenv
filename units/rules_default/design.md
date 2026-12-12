@@ -20,7 +20,7 @@ or calls the network.
 ### is_builtin_var
 - 拿到：`name: str`, `extra_external: list[str] | None = None`
 - 交出：`bool`
-- 要做的事：if `not isinstance(name, str)` raise `ValueError("name must be a str")`; call `_validate_extra_external(extra_external)`; if `name in BUILTIN_EXACT` return True; if `name.startswith(BUILTIN_PREFIXES)` return True; return `extra_external is not None and name in extra_external`.
+- 要做的事：if `not isinstance(name, str)` raise `ValueError("name must be a str")`; call `_validate_extra_external(extra_external)`; `extra_hit = extra_external is not None and name in extra_external`; return `name in BUILTIN_EXACT or name.startswith(BUILTIN_PREFIXES) or extra_hit`.
 - 例子：`("PATH")` → True; `("GITHUB_TOKEN")` → True; `("VITE_API_URL")` → False; `("MY_VAR", ["MY_VAR"])` → True; `("MY_VAR", None)` → False; `(123)` → ValueError.
 
 ### is_frontend_var

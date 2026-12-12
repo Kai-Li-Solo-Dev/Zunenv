@@ -2,7 +2,7 @@
  "函式": "_format_text",
  "題": [
   {
-   "名字": "aligned_only_report_has_header_and_summary_only",
+   "名字": "aligned only defaults mode to service",
    "reqs": [
     3
    ],
@@ -25,101 +25,60 @@
      "coverage": {}
     }
    ],
-   "預期": "zunenv: r (exit 0)\naligned=1 drift=0 undecided=0 decided=0 stale_decisions=0\n"
+   "預期": "zunenv: r (mode=service, exit 0)\naligned=1 drift=0 undecided=0 decided=0 stale_decisions=0\n"
   },
   {
-   "名字": "non_aligned_verdicts_and_blind_spots_are_reported",
-   "reqs": [
-    3
-   ],
-   "參數": [
-    {
-     "repo": "myrepo",
-     "exit_code": 3,
-     "summary": {
-      "aligned": 0,
-      "drift": 1,
-      "undecided": 1,
-      "decided": 1,
-      "stale_decisions": 1
-     },
-     "verdicts": [
-      {
-       "verdict": "aligned",
-       "finding_id": "a",
-       "var": "X",
-       "boundary": "app_runtime",
-       "reason": ""
-      },
-      {
-       "verdict": "drift",
-       "finding_id": "f1",
-       "var": "DB",
-       "boundary": "test",
-       "reason": "mismatch"
-      },
-      {
-       "verdict": "undecided",
-       "finding_id": "f2",
-       "var": "Y",
-       "boundary": "app_runtime"
-      }
-     ],
-     "coverage": {
-      "unsupported": [
-       "x"
-      ],
-      "unreadable": [
-       "a",
-       "b"
-      ],
-      "partial_parse": [
-       "c"
-      ]
-     }
-    }
-   ],
-   "預期": "zunenv: myrepo (exit 3)\naligned=0 drift=1 undecided=1 decided=1 stale_decisions=1\n[drift] f1 (DB@test) mismatch\n[undecided] f2 (Y@app_runtime) \nblind spots: unsupported=1 unreadable=2 partial_parse=1 dynamic_or_unresolved=0\n"
-  },
-  {
-   "名字": "missing_verdict_fields_fall_back_to_question_mark_and_partial_parse_blind_spot",
+   "名字": "drift with decision required and evidence detail",
    "reqs": [
     3
    ],
    "參數": [
     {
      "repo": "r",
-     "exit_code": 2,
+     "mode": "cli",
+     "exit_code": 1,
      "summary": {
       "aligned": 0,
       "drift": 1,
       "undecided": 0,
-      "decided": 0,
+      "decided": 1,
       "stale_decisions": 0
      },
      "verdicts": [
-      {}
+      {
+       "verdict": "drift",
+       "finding_id": "f1",
+       "var": "A",
+       "boundary": "test",
+       "required": true,
+       "decision": {
+        "status": "accepted",
+        "state": "current"
+       },
+       "evidence": [
+        {
+         "file": "a.py",
+         "line": 5
+        }
+       ],
+       "detail": "mismatch"
+      }
      ],
-     "coverage": {
-      "unsupported": [],
-      "unreadable": [],
-      "partial_parse": [
-       "p"
-      ]
-     }
+     "coverage": {}
     }
    ],
-   "預期": "zunenv: r (exit 2)\naligned=0 drift=1 undecided=0 decided=0 stale_decisions=0\n[?] ? (?@?) \nblind spots: unsupported=0 unreadable=0 partial_parse=1 dynamic_or_unresolved=0\n"
+   "預期": "zunenv: r (mode=cli, exit 1)\naligned=0 drift=1 undecided=0 decided=1 stale_decisions=0\n[drift] f1 (A@test) (required) [decided:accepted/current] a.py:5 — mismatch\n"
   },
   {
-   "名字": "evidence_location_required_and_undecided_list",
+   "名字": "optional missing declaration uses reason fallback and hint",
    "reqs": [
     3
    ],
    "參數": [
     {
-     "repo": "app",
-     "exit_code": 1,
+     "repo": "svc",
+     "mode": "service",
+     "exit_code": 2,
      "summary": {
       "aligned": 0,
       "drift": 1,
@@ -130,35 +89,234 @@
      "verdicts": [
       {
        "verdict": "missing_declaration",
-       "finding_id": "app_runtime::SECRET",
-       "var": "SECRET",
+       "finding_id": "f2",
+       "var": "B",
+       "boundary": "app_runtime",
+       "required": false,
+       "reason": "default used",
+       "evidence": [
+        {
+         "line": 7
+        }
+       ]
+      }
+     ],
+     "coverage": {}
+    }
+   ],
+   "預期": "zunenv: svc (mode=service, exit 2)\naligned=0 drift=1 undecided=0 decided=0 stale_decisions=0\n[missing_declaration] f2 (B@app_runtime) (optional) — default used\nhint: 1 optional read(s) (with defaults) flagged under mode=service (use --mode cli for CLI/library repos, or decide --status ignored_optional)\n"
+  },
+  {
+   "名字": "blind spots and undecided truncation to first ten",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    {
+     "repo": "r",
+     "mode": "library",
+     "exit_code": 0,
+     "summary": {
+      "aligned": 0,
+      "drift": 0,
+      "undecided": 0,
+      "decided": 0,
+      "stale_decisions": 0
+     },
+     "verdicts": [],
+     "coverage": {
+      "unsupported": [
+       "x"
+      ],
+      "unreadable": [
+       "y"
+      ],
+      "partial_parse": [
+       {
+        "file": "z"
+       }
+      ]
+     },
+     "undecided": [
+      {
+       "file": "f0.py",
+       "line": 0,
+       "snippet": "s0",
+       "reason": "r0"
+      },
+      {
+       "file": "f1.py",
+       "line": 1,
+       "snippet": "s1",
+       "reason": "r1"
+      },
+      {
+       "file": "f2.py",
+       "line": 2,
+       "snippet": "s2",
+       "reason": "r2"
+      },
+      {
+       "file": "f3.py",
+       "line": 3,
+       "snippet": "s3",
+       "reason": "r3"
+      },
+      {
+       "file": "f4.py",
+       "line": 4,
+       "snippet": "s4",
+       "reason": "r4"
+      },
+      {
+       "file": "f5.py",
+       "line": 5,
+       "snippet": "s5",
+       "reason": "r5"
+      },
+      {
+       "file": "f6.py",
+       "line": 6,
+       "snippet": "s6",
+       "reason": "r6"
+      },
+      {
+       "file": "f7.py",
+       "line": 7,
+       "snippet": "s7",
+       "reason": "r7"
+      },
+      {
+       "file": "f8.py",
+       "line": 8,
+       "snippet": "s8",
+       "reason": "r8"
+      },
+      {
+       "file": "f9.py",
+       "line": 9,
+       "snippet": "s9",
+       "reason": "r9"
+      },
+      {
+       "file": "f10.py",
+       "line": 10,
+       "snippet": "s10",
+       "reason": "r10"
+      },
+      {
+       "file": "f11.py",
+       "line": 11,
+       "snippet": "s11",
+       "reason": "r11"
+      }
+     ]
+    }
+   ],
+   "預期": "zunenv: r (mode=library, exit 0)\naligned=0 drift=0 undecided=0 decided=0 stale_decisions=0\nblind spots: unsupported=1 unreadable=1 partial_parse=1 dynamic_or_unresolved=12\n  [undecided] f0.py:0 s0 (r0)\n  [undecided] f1.py:1 s1 (r1)\n  [undecided] f2.py:2 s2 (r2)\n  [undecided] f3.py:3 s3 (r3)\n  [undecided] f4.py:4 s4 (r4)\n  [undecided] f5.py:5 s5 (r5)\n  [undecided] f6.py:6 s6 (r6)\n  [undecided] f7.py:7 s7 (r7)\n  [undecided] f8.py:8 s8 (r8)\n  [undecided] f9.py:9 s9 (r9)\n"
+  },
+  {
+   "名字": "decision missing state renders question mark",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    {
+     "repo": "r",
+     "mode": "service",
+     "exit_code": 1,
+     "summary": {
+      "aligned": 0,
+      "drift": 1,
+      "undecided": 0,
+      "decided": 1,
+      "stale_decisions": 0
+     },
+     "verdicts": [
+      {
+       "verdict": "drift",
+       "finding_id": "x",
+       "var": "V",
+       "boundary": "app_runtime",
+       "required": true,
+       "decision": {
+        "status": "accepted"
+       },
+       "evidence": [
+        {
+         "file": "a.py",
+         "line": 1
+        }
+       ]
+      }
+     ],
+     "coverage": {}
+    }
+   ],
+   "預期": "zunenv: r (mode=service, exit 1)\naligned=0 drift=1 undecided=0 decided=1 stale_decisions=0\n[drift] x (V@app_runtime) (required) [decided:accepted/?] a.py:1\n"
+  },
+  {
+   "名字": "hint counts only optional missing declarations",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    {
+     "repo": "svc",
+     "mode": "service",
+     "exit_code": 3,
+     "summary": {
+      "aligned": 0,
+      "drift": 3,
+      "undecided": 0,
+      "decided": 0,
+      "stale_decisions": 0
+     },
+     "verdicts": [
+      {
+       "verdict": "missing_declaration",
+       "finding_id": "a",
+       "var": "A",
+       "boundary": "app_runtime",
+       "required": false,
+       "evidence": [
+        {
+         "file": "a.py",
+         "line": 1
+        }
+       ]
+      },
+      {
+       "verdict": "missing_declaration",
+       "finding_id": "b",
+       "var": "B",
+       "boundary": "app_runtime",
+       "required": false,
+       "evidence": [
+        {
+         "file": "b.py",
+         "line": 2
+        }
+       ]
+      },
+      {
+       "verdict": "missing_declaration",
+       "finding_id": "c",
+       "var": "C",
        "boundary": "app_runtime",
        "required": true,
        "evidence": [
         {
-         "file": "app.py",
-         "line": 7
+         "file": "c.py",
+         "line": 3
         }
-       ],
-       "reason": ""
+       ]
       }
      ],
-     "undecided": [
-      {
-       "file": "dyn.py",
-       "line": 3,
-       "snippet": "os.getenv(k)",
-       "reason": "non-literal env var name"
-      }
-     ],
-     "coverage": {
-      "unsupported": [],
-      "unreadable": [],
-      "partial_parse": []
-     }
+     "coverage": {}
     }
    ],
-   "預期": "zunenv: app (exit 1)\naligned=0 drift=1 undecided=0 decided=0 stale_decisions=0\n[missing_declaration] app_runtime::SECRET (SECRET@app_runtime) (required) app.py:7 \nblind spots: unsupported=0 unreadable=0 partial_parse=0 dynamic_or_unresolved=1\n  [undecided] dyn.py:3 os.getenv(k) (non-literal env var name)\n"
+   "預期": "zunenv: svc (mode=service, exit 3)\naligned=0 drift=3 undecided=0 decided=0 stale_decisions=0\n[missing_declaration] a (A@app_runtime) (optional) a.py:1\n[missing_declaration] b (B@app_runtime) (optional) b.py:2\n[missing_declaration] c (C@app_runtime) (required) c.py:3\nhint: 2 optional read(s) (with defaults) flagged under mode=service (use --mode cli for CLI/library repos, or decide --status ignored_optional)\n"
   }
  ]
 }
