@@ -213,6 +213,32 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertGreater(rep2["coverage"]["undecided_count"], 0)
         self.assertEqual(rep2["exit_code"], 1)
 
+    def test_baseline_diff_and_inventory_group_by_boundary(self):
+        self._write("app.py", "import os\na = os.environ['OLD_VAR']\n")
+        self._write(".env", "OLD_VAR=1\n")
+        self.assertEqual(cli.run_cli(["scan", self.tmp])["exit_code"], 0)
+
+        self._write("app.py", "import os\na = os.environ['OLD_VAR']\nb = os.environ['NEW_VAR']\n")
+        rep = json.loads(cli.run_cli(["check", self.tmp, "--json"])["stdout"])
+        self.assertEqual(
+            rep["baseline_diff"]["added"],
+            [{"boundary": "app_runtime", "var": "NEW_VAR"}],
+        )
+        self.assertEqual(rep["baseline_diff"]["removed"], [])
+
+        inv = json.loads(cli.run_cli(["inventory", self.tmp, "--json"])["stdout"])
+        self.assertEqual(inv["vars"].get("app_runtime"), ["NEW_VAR", "OLD_VAR"])
+
+    def test_zunenv_package_namespace_wrapper(self):
+        import zunenv
+
+        self._write("app.py", "import os\nx = os.environ['PKG_VAR']\n")
+        self._write(".env", "PKG_VAR=1\n")
+        res = zunenv.run_cli(["check", self.tmp, "--json"])
+        self.assertEqual(res["exit_code"], 0)
+        rep = json.loads(res["stdout"])
+        self.assertEqual(rep["summary"]["aligned"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

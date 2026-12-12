@@ -12,7 +12,7 @@
    "預期": {}
   },
   {
-   "名字": "multiple facts same var different boundaries",
+   "名字": "multiple facts grouped by boundary",
    "reqs": [
     2
    ],
@@ -33,17 +33,17 @@
     ]
    ],
    "預期": {
-    "A": [
-     "app_runtime",
-     "test"
+    "app_runtime": [
+     "A",
+     "B"
     ],
-    "B": [
-     "app_runtime"
+    "test": [
+     "A"
     ]
    }
   },
   {
-   "名字": "duplicate boundaries for same var",
+   "名字": "duplicate vars in same boundary",
    "reqs": [
     2
    ],
@@ -60,8 +60,8 @@
     ]
    ],
    "預期": {
-    "A": [
-     "test"
+    "test": [
+     "A"
     ]
    }
   },
@@ -79,8 +79,8 @@
     ]
    ],
    "預期": {
-    "A": [
-     "test"
+    "test": [
+     "A"
     ]
    }
   },
@@ -102,11 +102,11 @@
     ]
    ],
    "預期": {
-    "A": [
-     "test"
+    "app_runtime": [
+     "B"
     ],
-    "B": [
-     "app_runtime"
+    "test": [
+     "A"
     ]
    }
   }

@@ -15,6 +15,14 @@ Deterministic, zero-LLM, boundary-aware static checker for environment variables
 - **No false clean**: dynamic lookups, unsupported files (e.g. `.sh`), unreadable files, and partial parses are surfaced explicitly in `Coverage` and prevent false clean passes.
 - **Human decision ledger**: record project-specific decisions in `zunenv.decisions.json`; decisions auto-invalidate when the underlying evidence fingerprint changes.
 
+## Install
+
+```bash
+pip install zunenv
+# or run without installing:
+uvx zunenv check .
+```
+
 ## Usage
 
 ```bash

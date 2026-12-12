@@ -80,9 +80,9 @@ Top-level CLI orchestration for `zunenv`. Parses argv, walks the repo, dispatche
 
 ### _current_vars
 - 拿到：`facts: list[dict]`
-- 交出：`dict[str, list[str]]` — 每個 var 對應排序後的唯一 boundary 清單
-- 要做的事：初始化 `result = {}`；`for f in facts` 迴圈：令 `var = f["var"]`、`b = f["boundary"]`，`result.setdefault(var, set()).add(b)`；回傳 `{k: sorted(v) for k, v in result.items()}`。
-- 例子：`_current_vars([{"var": "A", "boundary": "app_runtime"}, {"var": "A", "boundary": "test"}, {"var": "B", "boundary": "app_runtime"}])` → `{"A": ["app_runtime", "test"], "B": ["app_runtime"]}`；`_current_vars([])` → `{}`。
+- 交出：`dict[str, list[str]]` — 每個 boundary 對應排序後的唯一 var 清單（與 `core_reconcile.diff_inventories` 約定一致）
+- 要做的事：初始化 `result = {}`；`for f in facts` 迴圈：令 `var = f["var"]`、`b = f["boundary"]`，`result.setdefault(b, set()).add(var)`；回傳 `{k: sorted(v) for k, v in result.items()}`。
+- 例子：`_current_vars([{"var": "A", "boundary": "app_runtime"}, {"var": "A", "boundary": "test"}, {"var": "B", "boundary": "app_runtime"}])` → `{"app_runtime": ["A", "B"], "test": ["A"]}`；`_current_vars([])` → `{}`。
 
 ### _summarize
 - 拿到：`verdicts: list[dict]`
