@@ -230,6 +230,8 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(inv["vars"].get("app_runtime"), ["NEW_VAR", "OLD_VAR"])
 
     def test_zunenv_package_namespace_wrapper(self):
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
         import zunenv
 
         self._write("app.py", "import os\nx = os.environ['PKG_VAR']\n")
@@ -238,6 +240,21 @@ class ZunenvE2ETest(unittest.TestCase):
         self.assertEqual(res["exit_code"], 0)
         rep = json.loads(res["stdout"])
         self.assertEqual(rep["summary"]["aligned"], 1)
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(zunenv.main(["--help"]), 0)
+        self.assertIn("Usage:", out.getvalue())
+
+        out_v = io.StringIO()
+        with redirect_stdout(out_v):
+            self.assertEqual(zunenv.main(["--version"]), 0)
+        self.assertEqual(out_v.getvalue().strip(), f"zunenv {zunenv.__version__}")
+
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(zunenv.main([]), 2)
+        self.assertIn("Usage:", err.getvalue())
 
 
 if __name__ == "__main__":
