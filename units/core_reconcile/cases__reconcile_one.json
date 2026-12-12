@@ -29,7 +29,8 @@
      }
     ],
     [],
-    false
+    false,
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -89,7 +90,8 @@
      }
     ],
     [],
-    false
+    false,
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -140,7 +142,8 @@
      }
     ],
     [],
-    false
+    false,
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -181,7 +184,8 @@
      }
     ],
     [],
-    false
+    false,
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -227,7 +231,8 @@
       "line": 1
      }
     ],
-    false
+    false,
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -272,7 +277,8 @@
      }
     ],
     [],
-    true
+    true,
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",
@@ -310,7 +316,8 @@
       "line": 1
      }
     ],
-    false
+    false,
+    "service"
    ],
    "預期": {
     "finding_id": "b1::X",

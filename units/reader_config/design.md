@@ -90,14 +90,17 @@
 - 交出：`tuple[str | None, str | None]` — (key, value) or (None, None)
 - 要做的事：
   - s = stripped
-  - if s.startswith("- "): s = s[2:].strip()
+  - had_dash = s.startswith("- ")
+  - if had_dash: s = s[2:].strip()
   - if "=" in s: k, v = s.split("=", 1); return (k.strip(), v.strip())
   - if ":" in s: k, v = s.split(":", 1); return (k.strip(), v.strip())
+  - if had_dash and is_valid_env_name(s): return (s, "")
   - return (None, None)
 - 例子：
   - `_parse_env_line("- FOO=bar")` → `("FOO", "bar")`
   - `_parse_env_line("FOO: bar")` → `("FOO", "bar")`
   - `_parse_env_line("- FOO: bar")` → `("FOO", "bar")`
+  - `_parse_env_line("- REDIS_URL")` → `("REDIS_URL", "")`
   - `_parse_env_line("FOO")` → `(None, None)`
 
 ### _start_service
@@ -169,7 +172,7 @@
   - tp_texts = [str(svc.get("image", ""))]
   - for idx, raw in svc["env_lines"]:
     - key, val = _parse_env_line(raw)
-    - if is_valid_env_name(str(key)):
+    - if is_valid_env_name(key):
       - val_str = str(val)
       - facts.append(make_fact(key, boundary, "declare", rel_path, idx, raw, default=_env_value(val_str), service=svc["name"], is_override=is_override, source_rule="compose"))
       - tp_texts.append(val_str)

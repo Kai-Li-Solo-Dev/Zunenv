@@ -171,15 +171,15 @@ Conventions used everywhere and asserted by tests:
 
 ### _default_config
 - 拿到：無
-- 交出：`dict` with exactly `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None}` (a fresh object on every call)
+- 交出：`dict` with exactly `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None, "mode": "service"}` (a fresh object on every call)
 - 要做的事：
-  1. `return {"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None}` (build the lists/dict inline — never reuse module-level mutable defaults).
+  1. `return {"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None, "mode": "service"}` (build the lists/dict inline — never reuse module-level mutable defaults).
 - 例子：
-  - `_default_config()` → `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None}`.
+  - `_default_config()` → `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None, "mode": "service"}`.
 
 ### _normalize_config
 - 拿到：`table: object` (the raw `[zunenv]` TOML table or `{}`)
-- 交出：`dict` with all 5 config keys, normalized & validated
+- 交出：`dict` with all 6 config keys, normalized & validated
 - 要做的事：
   1. If `not isinstance(table, dict)` → `raise ValueError("zunenv table must be a table")`.
   2. `out = _default_config()`.
@@ -188,16 +188,18 @@ Conventions used everywhere and asserted by tests:
   5. `extra = normalize_str_list(table.get("extra_external", []), "extra_external")`; call `_validate_extra_external(extra)`; `out["extra_external"] = extra`.
   6. `owners = table.get("service_owners")`; if `owners is None` → `owners = {}`; if `not is_str_map(owners)` → `raise ValueError("service_owners must be a map of strings to strings")`; call `_validate_service_owners(owners)`; `out["service_owners"] = dict(owners)`.
   7. `rb = table.get("reconcile_boundaries")`; `out["reconcile_boundaries"] = None if rb is None else normalize_str_list(rb, "reconcile_boundaries")`.
-  8. `return out`.
+  8. `mode = table.get("mode", "service")`; if `mode not in ("service", "cli", "library")` → `raise ValueError("mode must be 'service', 'cli', or 'library'")`; `out["mode"] = mode`.
+  9. `return out`.
 - 例子：
-  - `_normalize_config({})` → `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None}`.
-  - `_normalize_config({"exclude_dirs": ["tmp"], "reconcile_boundaries": ["runtime"]})` → `{"exclude_dirs": ["tmp"], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": ["runtime"]}`.
+  - `_normalize_config({})` → `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None, "mode": "service"}`.
+  - `_normalize_config({"exclude_dirs": ["tmp"], "reconcile_boundaries": ["runtime"], "mode": "cli"})` → `{"exclude_dirs": ["tmp"], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": ["runtime"], "mode": "cli"}`.
   - `_normalize_config([])` → `ValueError("zunenv table must be a table")`.
   - `_normalize_config({"service_owners": ["a"]})` → `ValueError("service_owners must be a map of strings to strings")`.
+  - `_normalize_config({"mode": "bogus"})` → `ValueError("mode must be 'service', 'cli', or 'library'")`.
 
 ### load_config
 - 拿到：`repo_path: str`
-- 交出：`dict` (normalized config, 5 keys)
+- 交出：`dict` (normalized config, 6 keys including `mode`)
 - 要做的事：
   1. `base = _require_nonempty_path(repo_path)`.
   2. `path = os.path.join(base, "zunenv.toml")`; if `not os.path.isfile(path)` → `return _default_config()`.
@@ -205,8 +207,8 @@ Conventions used everywhere and asserted by tests:
   4. `try: data = tomllib.loads(raw)`; `except tomllib.TOMLDecodeError as exc:` → `raise ValueError("invalid zunenv.toml: " + str(exc))`.
   5. `return _normalize_config(data.get("zunenv", {}))`.
 - 例子：
-  - repo without `zunenv.toml` → `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None}`.
-  - `zunenv.toml` = `"[zunenv]\nexclude_dirs = [\"tmp\"]\n"` → `{"exclude_dirs": ["tmp"], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None}`.
+  - repo without `zunenv.toml` → `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None, "mode": "service"}`.
+  - `zunenv.toml` = `"[zunenv]\nexclude_dirs = [\"tmp\"]\n"` → `{"exclude_dirs": ["tmp"], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None, "mode": "service"}`.
   - `zunenv.toml` = `"[zunenv\n"` → `ValueError("invalid zunenv.toml: ...")`.
   - `load_config("")` → `ValueError("repo_path must be a non-empty string")`.
 

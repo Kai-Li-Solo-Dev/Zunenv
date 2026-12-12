@@ -51,6 +51,7 @@ zunenv clear /path/to/repo app_runtime::MY_VAR
 
 ```toml
 [zunenv]
+mode = "service" # "service" (default) | "cli" | "library"
 exclude_dirs = ["tmp"]
 exclude_files = []
 extra_external = ["MY_HOST_VAR"]

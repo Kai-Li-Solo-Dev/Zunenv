@@ -27,8 +27,8 @@ Thin I/O persistence and repository file-walker unit for `zunenv` (Python stdlib
 2. **Optional config loader (`load_config`)**:
    - Signature: `load_config(repo_path: str) -> dict`.
    - Raise `ValueError` if `repo_path` is not a non-empty `str`.
-   - If `<repo_path>/zunenv.toml` does not exist, return default config dict: `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None}`.
-   - If it exists, parse with `tomllib.loads` (raise `ValueError` on invalid TOML), read `[zunenv]` table (if present), and validate all fields, returning the normalized dict.
+   - If `<repo_path>/zunenv.toml` does not exist, return default config dict: `{"exclude_dirs": [], "exclude_files": [], "extra_external": [], "service_owners": {}, "reconcile_boundaries": None, "mode": "service"}`.
+   - If it exists, parse with `tomllib.loads` (raise `ValueError` on invalid TOML), read `[zunenv]` table (if present), and validate all fields (including `mode` in `("service", "cli", "library")`, defaulting to `"service"`), returning the normalized dict.
 
 3. **Human Decision Ledger persistence (`load_decisions`, `save_decisions`)**:
    - `load_decisions(repo_path: str) -> list[dict]`: if `<repo_path>/zunenv.decisions.json` does not exist, return `[]`. Otherwise parse JSON (raise `ValueError` if malformed or not a `list`), validate each item via `make_decision(...)`, and return the list.

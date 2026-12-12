@@ -210,6 +210,39 @@
    "預期": null
   },
   {
+   "名字": "跳過無法解析的行且支援透傳變數",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    {
+     "name": "web",
+     "line": 2,
+     "has_build": true,
+     "image": null,
+     "env_lines": [
+      [
+       5,
+       "- REDIS_URL"
+      ],
+      [
+       6,
+       "not valid line"
+      ]
+     ]
+    },
+    "compose.yml",
+    "myrepo",
+    null,
+    false,
+    false,
+    [],
+    [],
+    []
+   ],
+   "預期": null
+  },
+  {
    "名字": "沒有 environment 行時不產生 fact",
    "reqs": [
     3

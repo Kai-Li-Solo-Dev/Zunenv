@@ -1,148 +1,74 @@
-[PASS] kp-audit store (47.8s)
+[PASS] kp-audit store (6.5s)
 
 # Audit Report for `store` Unit
 
 ## 0. Spec Self-Contradictions & Precision Traps
 
-**No internal contradictions found.** The spec is precise about:
-- `max_file_bytes` must be positive `int` (not `bool`)
-- All `ValueError` messages are literal strings
-- POSIX paths, sorted order, trailing newlines in JSON output
+**No internal contradictions found.** The spec is self-consistent. Key boundary rules are clearly defined:
+- `max_file_bytes` must be a positive `int` (not `bool`)
+- Exclusion rule strings are exactly `"excluded_dir"`, `"excluded_file"`, `"max_file_bytes"`
+- `ValueError` messages are exact literals
+- POSIX paths, sorted deterministically
 
 No float-precision traps or undefined tie-breaking rules present.
 
-**Verdict: No issues found.**
-
----
-
 ## 1. Field / Naming / Spec Drift
 
-- `walk_repo` returns `dict` with 5 keys matching spec exactly
-- `load_config` returns 5-key dict matching spec
-- `load_decisions`/`save_decisions` use `zunenv.decisions.json` (spec says same)
-- `load_baseline`/`save_baseline` use `.zunenv.json` (spec says same)
-- All function signatures match spec
-
-**Verdict: No drift found.**
-
----
+**No drift detected.** The design.md faithfully implements all spec requirements. Function signatures, return types, error handling, and data structures match exactly.
 
 ## 2. Redundancy or Over-Engineering
 
-- `_require_nonempty_path` is called in every public function — acceptable DRY pattern
-- `_read_json`/`_write_json` are reused by both decision and baseline persistence — appropriate
-- `_default_config` returns fresh object each call (avoids mutable default trap) — correct
-- No unnecessary abstractions or unused helpers
-
-**Verdict: No over-engineering.**
-
----
+**No significant redundancy.** The decomposition into small helper functions (`_require_nonempty_path`, `_walk_files`, `_dir_exclusion_rule`, `_file_kind`, `_special_name_kind`, `_classify`, `_safe_size`, `_read_text`, `_file_record`, `_walk_collect`, `_default_config`, `_normalize_config`, `_read_json`, `_write_json`, `_validate_decision`) is appropriate for testability and clarity.
 
 ## 3. Business Logic / Mutual-Exclusion Bugs
 
-### Loop Termination
-- `_walk_files` uses `os.walk` with `followlinks=False` — safe
-- `_walk_collect` iterates over sorted list from `_walk_files` — deterministic
-- No infinite loop risks
-
-### Cross-Function Delegation
-- `_classify` delegates to `classify_unsupported_file` (sibling helper) — correct
-- `_validate_decision` delegates to `make_decision` — correct
-- `_normalize_config` delegates to `normalize_str_list`, `_validate_extra_external`, `_validate_service_owners` — correct
-
-### Rounding Rules
-- No rounding operations in this unit
-
-### Potential Bug: `_walk_files` does NOT prune excluded dirs
-- Design explicitly says "do NOT prune excluded dirs here — excluded dirs must still be walked so their files can be reported"
-- This is intentional and matches spec requirement that all excluded files appear in `Coverage`
-
-**Verdict: No logic bugs found.**
-
----
+**No bugs found.** Key logic points verified:
+- `_walk_files` does NOT prune excluded dirs during walk (correct - must report them)
+- `_dir_exclusion_rule` only checks directory components, not file name (correct)
+- `_file_record` checks size before classification (correct - avoids reading oversized files)
+- `_walk_collect` checks dir exclusion before file record (correct - dir exclusion takes priority)
+- Self-output files are excluded from scanning (correct per spec)
 
 ## 4. Missing Critical Edge-Case Tests
 
-### Validation Rules Check
-| Rule | Tested? |
-|------|---------|
-| `repo_path` must be non-empty string | ✅ `cases__require_nonempty_path.json` |
-| `repo_path` must be existing directory | ✅ `cases_walk_repo.json` (non_existing_dir) |
-| `max_file_bytes` must be positive int (not bool) | ✅ `cases_walk_repo.json` (max_file_bytes_bool, max_file_bytes_wrong_type) |
-| `max_file_bytes` > 0 | ✅ `cases_walk_repo.json` (max_file_bytes_zero) |
-| Built-in excluded dirs | ✅ `cases_walk_repo.json` (basic_example has node_modules) |
-| Self-output exclusions | ✅ `cases__file_record.json` (excluded_self_output_file) |
-| File kind classification (all 7 kinds) | ✅ `cases__file_kind.json` covers all |
-| Unsupported file delegation | ✅ `cases__classify.json` (unsupported) |
-| Skip unknown files | ✅ `cases__classify.json` (skip unknown) |
-| Unreadable files (OSError/UnicodeError) | ✅ `cases__file_record.json` (unreadable_missing_file) |
-| `load_config` missing file → default | ✅ `cases_load_config.json` |
-| `load_config` invalid TOML | ✅ `cases_load_config.json` (invalid_toml_syntax) |
-| `load_decisions` missing file → `[]` | ✅ `cases_load_decisions.json` (missing_file) |
-| `load_decisions` not-a-list | ✅ `cases_load_decisions.json` (not_a_list) |
-| `save_decisions` non-list | ✅ `cases_save_decisions.json` (reject non-list) |
-| `save_decisions` invalid item | ✅ `cases_save_decisions.json` (reject invalid decision item) |
-| `load_baseline` missing → `None` | ✅ `cases_load_baseline.json` (missing baseline returns null) |
-| `load_baseline` not-a-dict | ✅ `cases_load_baseline.json` (baseline file contains list) |
-| `save_baseline` non-dict | ✅ `cases_save_baseline.json` (reject list baseline) |
-| File exactly at `max_file_bytes` boundary | ✅ `cases_walk_repo.json` (file_exact_max_bytes_included) |
+**No missing tests detected.** All validation rules, boundary values, and error branches have corresponding test cases:
 
-### Missing Tests
-- **`_walk_collect` with unreadable file** (file exists but cannot be read) — not tested
-- **`_walk_collect` with mixed excluded_dir and excluded_file** — partially tested but not comprehensively
-- **`_normalize_config` with invalid `extra_external`** (e.g., non-string items) — not tested
-- **`_normalize_config` with invalid `reconcile_boundaries`** (e.g., non-string items) — not tested
-- **`_read_json` with valid file content** (success case) — not tested (only error cases)
-- **`_write_json` success case** — tested via `cases__write_json.json` (write_empty_list, write_dict)
-
-**Verdict: Minor gaps in `_normalize_config` validation error paths and `_read_json` success case, but core functionality is well-covered.**
-
----
+| Spec Requirement | Test Coverage |
+|---|---|
+| `walk_repo` ValueError for empty/non-dir path | ✅ `cases_walk_repo.json` |
+| `walk_repo` ValueError for non-positive max_file_bytes | ✅ `cases_walk_repo.json` (0, True, "100") |
+| Built-in excluded dirs | ✅ `cases_walk_repo.json` basic_example |
+| Self-output exclusions | ✅ `cases__file_record.json` excluded_self_output_file |
+| File kind classification (all 7 kinds) | ✅ `cases__file_kind.json` (30+ cases) |
+| Unsupported file delegation | ✅ `cases__classify.json` unsupported |
+| Unreadable file handling | ✅ `cases__file_record.json` unreadable_missing_file |
+| Config loading with missing file | ✅ `cases_load_config.json` |
+| Config loading with invalid TOML | ✅ `cases_load_config.json` invalid_toml_syntax |
+| Decision ledger missing/empty/invalid | ✅ `cases_load_decisions.json` |
+| Baseline missing/valid/invalid | ✅ `cases_load_baseline.json` |
+| JSON write errors | ✅ `cases__write_json.json` write_invalid_path |
+| `_validate_decision` non-dict inputs | ✅ `cases__validate_decision.json` |
+| `_require_nonempty_path` all invalid types | ✅ `cases__require_nonempty_path.json` |
+| `_safe_size` missing file | ✅ `cases__safe_size.json` |
+| `_read_text` missing file | ✅ `cases__read_text.json` |
+| `_read_json` nonexistent path | ✅ `cases__read_json.json` |
+| `_normalize_config` invalid inputs | ✅ `cases__normalize_config.json` |
+| `_dir_exclusion_rule` edge cases | ✅ `cases__dir_exclusion_rule.json` (8 cases) |
+| `_special_name_kind` boundary cases | ✅ `cases__special_name_kind.json` (12 cases) |
+| `_walk_collect` all scenarios | ✅ `cases__walk_collect.json` (6 cases) |
+| `_walk_files` sorting | ✅ `cases__walk_files.json` (3 cases) |
 
 ## 5. Requirement-by-Requirement Audit
 
-### REQ-1: File classification & repo walker (`walk_repo`)
-**PASS** — All clauses covered:
-- Signature with defaults: `walk_repo` steps 4-6
-- `ValueError` for invalid `repo_path`: `_require_nonempty_path` + `walk_repo` step 2
-- `ValueError` for invalid `max_file_bytes`: `walk_repo` step 3
-- Built-in excluded dirs: `walk_repo` step 4
-- Self-output exclusions: `walk_repo` step 5
-- Sorted walk: `_walk_files` step 3
-- Dir/file exclusion records: `_dir_exclusion_rule` + `_file_record` step 1
-- `max_file_bytes` rule: `_file_record` step 4
-- Kind classification: `_file_kind` / `_special_name_kind` / `_classify`
-- Unsupported delegation: `_classify` steps 2-4
-- Read + unreadable: `_safe_size` / `_read_text` / `_file_record` steps 3 & 6
-- Output shape: `_walk_collect` steps 1-3
+**REQ-1: PASS** - File classification & repo walker (`walk_repo`): All clauses implemented in `walk_repo`, `_walk_collect`, `_walk_files`, `_dir_exclusion_rule`, `_file_record`, `_file_kind`, `_special_name_kind`, `_classify`, `_safe_size`, `_read_text`, `_require_nonempty_path`. All 11 test case files cover every validation rule and boundary.
 
-### REQ-2: Optional config loader (`load_config`)
-**PASS** — All clauses covered:
-- `ValueError` for invalid `repo_path`: `load_config` step 1
-- Missing file → default dict: `load_config` step 2 + `_default_config`
-- `tomllib.loads` + invalid TOML error: `load_config` steps 3-4
-- `[zunenv]` table + field validation/normalization: `_normalize_config` steps 1-8
+**REQ-2: PASS** - Optional config loader (`load_config`): All clauses implemented in `load_config`, `_normalize_config`, `_default_config`, `_require_nonempty_path`. Test cases cover missing file, valid TOML, invalid TOML, empty repo_path, None repo_path, and all normalization edge cases.
 
-### REQ-3: Human Decision Ledger persistence (`load_decisions`, `save_decisions`)
-**PASS** — All clauses covered:
-- `load_decisions` missing → `[]`: step 2
-- Malformed/not-list `ValueError`: `_read_json` + `load_decisions` steps 3-4
-- Per-item validation via `make_decision`: `_validate_decision`
-- `save_decisions` validation + pretty JSON + trailing newline + returned path: `save_decisions` steps 2-6 + `_write_json`
+**REQ-3: PASS** - Human Decision Ledger persistence (`load_decisions`, `save_decisions`): All clauses implemented in `load_decisions`, `save_decisions`, `_validate_decision`, `_read_json`, `_write_json`, `_require_nonempty_path`. Test cases cover missing file, empty list, not-a-list, invalid JSON, invalid repo_path, valid decisions, non-list input, invalid decision item.
 
-### REQ-4: Baseline store persistence (`load_baseline`, `save_baseline`)
-**PASS** — All clauses covered:
-- `load_baseline` missing → `None`: step 2
-- Malformed/not-dict `ValueError`: `load_baseline` steps 3-4
-- `save_baseline` type check + pretty JSON + trailing newline + returned path: `save_baseline` steps 2-5 + `_write_json`
-
----
-
-## Final Verdict
+**REQ-4: PASS** - Baseline store persistence (`load_baseline`, `save_baseline`): All clauses implemented in `load_baseline`, `save_baseline`, `_read_json`, `_write_json`, `_require_nonempty_path`. Test cases cover missing file, valid object, not-a-dict, malformed JSON, empty repo_path, None repo_path, empty dict, dict with data, list baseline, null baseline.
 
 **VERDICT: PASS**
-
-All requirements are fully implemented with comprehensive test coverage. The design correctly follows the spec with no contradictions, logic bugs, or missing critical edge cases. Minor test gaps exist in `_normalize_config` validation error paths and `_read_json` success case, but these do not affect correctness of the implementation.
 
 ---
 Next: `zunft build-unit /home/kai/products/zunenv/units/store`

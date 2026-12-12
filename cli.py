@@ -103,7 +103,7 @@ def _parse_flags(args, value_flags):
     return positionals, flags
 
 
-def _make_result(command, repo, as_json, finding_id=None, status=None, reason=None, target_boundary=None):
+def _make_result(command, repo, as_json, finding_id=None, status=None, reason=None, target_boundary=None, mode=None):
     return {
         "command": command,
         "repo": repo,
@@ -112,14 +112,18 @@ def _make_result(command, repo, as_json, finding_id=None, status=None, reason=No
         "status": status,
         "reason": reason,
         "target_boundary": target_boundary,
+        "mode": mode,
     }
 
 
 def _parse_simple(cmd, rest):
-    pos, flags = _parse_flags(rest, set())
+    pos, flags = _parse_flags(rest, {"--mode"})
     if len(pos) != 1:
         raise ValueError(f"{cmd} requires exactly one <repo> argument")
-    return _make_result(cmd, pos[0], flags.get("json", False))
+    mode = flags.get("mode")
+    if mode is not None and mode not in ("service", "cli", "library"):
+        raise ValueError(f"invalid mode: {mode}")
+    return _make_result(cmd, pos[0], flags.get("json", False), mode=mode)
 
 
 def _parse_decide(rest):
@@ -132,7 +136,15 @@ def _parse_decide(rest):
         raise ValueError("decide requires --reason")
     if flags["status"] not in VALID_STATUSES:
         raise ValueError(f"invalid status: {flags['status']}")
-    return _make_result("decide", pos[0], flags.get("json", False), finding_id=pos[1], status=flags["status"], reason=flags["reason"], target_boundary=flags.get("boundary"))
+    return _make_result(
+        "decide",
+        pos[0],
+        flags.get("json", False),
+        finding_id=pos[1],
+        status=flags["status"],
+        reason=flags["reason"],
+        target_boundary=flags.get("boundary"),
+    )
 
 
 def _parse_clear(rest):
@@ -216,8 +228,9 @@ def _summarize(verdicts):
     return counts
 
 
-def analyze_repo(repo_path):
+def analyze_repo(repo_path, mode):
     cfg = load_config(repo_path)
+    eff_mode = cfg["mode"] if mode is None else mode
     walk = walk_repo(repo_path, exclude_dirs=cfg["exclude_dirs"], exclude_files=cfg["exclude_files"])
     repo_name = os.path.basename(os.path.abspath(repo_path)) or "repo"
     facts, undecideds, partial_parse, third_party = [], [], [], []
@@ -229,10 +242,10 @@ def analyze_repo(repo_path):
         third_party.extend(r.get("third_party_consumed", []))
     coverage = make_coverage(walk["scanned"], walk["excluded"], walk["unsupported"], partial_parse, walk["unreadable"], len(undecideds))
     decisions, baseline = load_decisions(repo_path), load_baseline(repo_path)
-    verdicts = reconcile(facts, undecideds, coverage, decisions=decisions, mismatch_rules=default_mismatch_rules(), reconcile_boundaries=cfg["reconcile_boundaries"])
+    verdicts = reconcile(facts, undecideds, coverage, decisions=decisions, mismatch_rules=default_mismatch_rules(), reconcile_boundaries=cfg["reconcile_boundaries"], mode=eff_mode)
     current_vars, summary = _current_vars(facts), _summarize(verdicts)
     baseline_diff = diff_inventories(baseline.get("vars", {}), current_vars) if baseline is not None else None
-    return {"repo": repo_name, "verdicts": verdicts, "coverage": coverage, "summary": summary, "exit_code": compute_exit_code(verdicts, coverage), "stale_decisions": summary["stale_decisions"], "third_party_consumed": sorted(set(third_party)), "baseline_diff": baseline_diff, "vars": current_vars}
+    return {"repo": repo_name, "mode": eff_mode, "verdicts": verdicts, "undecided": undecideds, "coverage": coverage, "summary": summary, "exit_code": compute_exit_code(verdicts, coverage), "stale_decisions": summary["stale_decisions"], "third_party_consumed": sorted(set(third_party)), "baseline_diff": baseline_diff, "vars": current_vars}
 
 
 def _format_json(report):
@@ -252,10 +265,14 @@ def _format_text(report):
         var = v.get("var", "?")
         b = v.get("boundary", "?")
         reason = v.get("reason", "")
-        lines.append(f"[{status}] {fid} ({var}@{b}) {reason}")
+        rtag = {True: " (required)", False: " (optional)"}.get(v.get("required"), "")
+        loc = "".join(map(lambda e: f" {e['file']}:{e['line']}", filter(lambda e: "file" in e, v.get("evidence", [])[:1])))
+        lines.append(f"[{status}] {fid} ({var}@{b}){rtag}{loc} {reason}")
     cov = report["coverage"]
-    if cov.get("unsupported") or cov.get("unreadable") or cov.get("partial_parse"):
-        lines.append(f"blind spots: unsupported={len(cov.get('unsupported', []))} unreadable={len(cov.get('unreadable', []))} partial_parse={len(cov.get('partial_parse', []))}")
+    un = report.get("undecided", [])
+    if any((cov.get("unsupported"), cov.get("unreadable"), cov.get("partial_parse"), un)):
+        lines.append(f"blind spots: unsupported={len(cov.get('unsupported', []))} unreadable={len(cov.get('unreadable', []))} partial_parse={len(cov.get('partial_parse', []))} dynamic_or_unresolved={len(un)}")
+        lines.extend(map(lambda u: f"  [undecided] {u.get('file', '?')}:{u.get('line', 0)} {u.get('snippet', '')} ({u.get('reason', '')})", un[:10]))
     return "\n".join(lines) + "\n"
 
 
@@ -266,19 +283,19 @@ def format_report(report, as_json=False):
 
 
 def _run_check(parsed):
-    report = analyze_repo(parsed["repo"])
+    report = analyze_repo(parsed["repo"], parsed.get("mode"))
     out = format_report(report, parsed["json"])
     return {"exit_code": report["exit_code"], "stdout": out, "stderr": ""}
 
 
 def _run_inventory(parsed):
-    report = analyze_repo(parsed["repo"])
+    report = analyze_repo(parsed["repo"], parsed.get("mode"))
     out = format_report(report, parsed["json"])
     return {"exit_code": 0, "stdout": out, "stderr": ""}
 
 
 def _run_scan(parsed):
-    report = analyze_repo(parsed["repo"])
+    report = analyze_repo(parsed["repo"], parsed.get("mode"))
     save_baseline(parsed["repo"], {"vars": report["vars"]})
     if parsed["json"]:
         out = json.dumps({"saved": True, "vars": report["vars"]}, indent=2, sort_keys=True) + "\n"
@@ -288,7 +305,7 @@ def _run_scan(parsed):
 
 
 def _run_decide(parsed):
-    report = analyze_repo(parsed["repo"])
+    report = analyze_repo(parsed["repo"], parsed.get("mode"))
     fid = parsed["finding_id"]
     match = {v.get("finding_id"): v for v in report["verdicts"]}.get(fid)
     if match is None:

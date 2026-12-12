@@ -145,18 +145,20 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 ---
 
 ### _case_reads_only
-- 拿到：`var: str`, `boundary: str`, `reads: list[dict]`
+- 拿到：`var: str`, `boundary: str`, `reads: list[dict]`, `mode: str = "service"`
 - 交出：`dict` (verdict) (Verdict dict keys: `finding_id`, `var`, `boundary`, `verdict`, `evidence`, `rule_id`, `detail`, `required`, `decision`.)
 - 要做的事：
   - `sorted_reads = sorted(reads, key=lambda r: (r["file"], r["line"]))`.
   - If `boundary == "os_builtin"`: return `make_verdict(var, boundary, "aligned", sorted_reads, "core.os_builtin_implicit")`.
   - `reqs = set(map(lambda r: r.get("required"), reads))`.
   - `req = True if True in reqs else (False if reqs == {False} else None)`.
+  - If `(mode in ("cli", "library"), req is False) == (True, True)`: return `make_verdict(var, boundary, "aligned", sorted_reads, "core.optional_read_allowed", required=False)`.
   - Return `make_verdict(var, boundary, "missing_declaration", sorted_reads, "core.missing_declaration", required=req)`.
 - 例子：
   - boundary `"os_builtin"`, reads `[{"required":True,"file":"a","line":1}]` → `aligned` (`rule_id="core.os_builtin_implicit"`).
   - reads `[{"required":True,"file":"a","line":1}]` → `missing_declaration`, `required=True`.
   - reads `[{"required":False,"file":"a","line":1}]` → `required=False`.
+  - reads `[{"required":False,"file":"a","line":1}]`, `mode="cli"` → `aligned` (`rule_id="core.optional_read_allowed"`, `required=False`).
   - reads `[{"required":None,"file":"a","line":1}]` → `required=None`.
 
 ---
@@ -165,7 +167,8 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 - 拿到：`var: str`, `boundary: str`, `decls: list[dict]`, `undecideds: list[dict]`, `has_bu: bool`, `has_repo_blind_spot: bool`
 - 交出：`dict` (verdict) (Verdict dict keys: `finding_id`, `var`, `boundary`, `verdict`, `evidence`, `rule_id`, `detail`, `required`, `decision` (evidence items carry `file`, `line`).)
 - 要做的事：
-  - If `boundary == "os_builtin"`: return `make_verdict(var, boundary, "aligned", decls, "core.os_builtin_implicit")`.
+  - `implicit_rules = {"os_builtin": "core.os_builtin_implicit", "third_party_service": "core.third_party_implicit"}`.
+  - If `boundary in implicit_rules`: return `make_verdict(var, boundary, "aligned", decls, implicit_rules[boundary])`.
   - Select `(verdict, ev, rule_id, detail)` cleanly so there is only ONE `make_verdict(var, boundary, verdict, ev, rule_id, detail)` call at the end:
     - If `has_bu`: `ev = decls + list(filter(lambda u: u.get("boundary") == boundary, undecideds))`; `("undecided", ev, "core.shadowed_by_undecided", "dynamic or unresolved reader in boundary")`.
     - Elif `has_repo_blind_spot`: `("undecided", decls, "core.repo_blind_spot", "unsupported, partial, or unreadable files in coverage")`.
@@ -179,14 +182,14 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 ---
 
 ### _reconcile_one
-- 拿到：`boundary: str`, `var: str`, `facts: list[dict]`, `undecideds: list[dict]`, `has_repo_blind_spot: bool`
+- 拿到：`boundary: str`, `var: str`, `facts: list[dict]`, `undecideds: list[dict]`, `has_repo_blind_spot: bool`, `mode: str = "service"`
 - 交出：`dict` (verdict) (Verdict dict keys: `finding_id`, `var`, `boundary`, `verdict`, `evidence`, `rule_id`, `detail`, `required`, `decision` (input facts carry `file`, `line`, `default`, `is_override`, `required`).)
 - 要做的事：
   - `bf = list(filter(lambda f: f["boundary"] == boundary and f["var"] == var, facts))`.
   - `reads = list(filter(lambda f: f["role"] == "read", bf))`.
   - `decls = list(filter(lambda f: f["role"] in {"declare", "declare_commented"}, bf))`.
   - If `reads and decls`: return `_case_both(var, boundary, reads, decls)`.
-  - If `reads`: return `_case_reads_only(var, boundary, reads)`.
+  - If `reads`: return `_case_reads_only(var, boundary, reads, mode)`.
   - `matching = list(filter(lambda u: u.get("boundary") == boundary, undecideds))`.
   - If `decls`: return `_case_decls_only(var, boundary, decls, undecideds, bool(matching), has_repo_blind_spot)`.
   - Return `make_verdict(var, boundary, "undecided", matching, "core.shadowed_by_undecided", detail="dynamic or unresolved reader in boundary")`.
@@ -250,17 +253,18 @@ All detail strings used in `make_verdict` calls are fixed constants (documented 
 ---
 
 ### reconcile
-- 拿到：`facts: list[dict]`, `undecideds: list[dict]`, `coverage: dict`, `decisions: list[dict] | None = None`, `mismatch_rules: dict | None = None`, `reconcile_boundaries: list[str] | None = None`
+- 拿到：`facts: list[dict]`, `undecideds: list[dict]`, `coverage: dict`, `decisions: list[dict] | None = None`, `mismatch_rules: dict | None = None`, `reconcile_boundaries: list[str] | None = None`, `mode: str = "service"`
 - 交出：`list[dict]` (Each returned Verdict dict has keys: `finding_id`, `var`, `boundary`, `verdict`, `evidence`, `rule_id`, `detail`, `required`, `decision`.)
 - 要做的事：
   - `_validate_reconcile_inputs(facts, undecideds, coverage, decisions, mismatch_rules, reconcile_boundaries)`.
+  - If `mode not in ("service", "cli", "library")`: raise `ValueError("invalid mode")`.
   - `blind = _has_repo_blind_spot(coverage)`; `b_set = set(_target_boundaries(facts, undecideds, reconcile_boundaries))`.
   - `out = _cross_boundary_mismatches(facts, mismatch_rules)`.
   - `ev_items = sum(map(lambda v: v["evidence"], out), [])`.
   - `done = set(map(lambda v: (v["boundary"], v["var"]), out)) | set(map(lambda e: (e.get("boundary"), e.get("var")), ev_items))`.
   - `active = filter(lambda f: f["boundary"] in b_set and f["role"] != "write", facts)`.
   - `pairs = sorted(set(map(lambda f: (f["boundary"], f["var"]), active)) - done)`.
-  - `out.extend(map(lambda bv: _reconcile_one(bv[0], bv[1], facts, undecideds, blind), pairs))`.
+  - `out.extend(map(lambda bv: _reconcile_one(bv[0], bv[1], facts, undecideds, blind, mode), pairs))`.
   - `out.sort(key=lambda v: (v["boundary"], v["var"]))`.
   - Return `apply_decisions(out, decisions) if decisions is not None else out`.
 - 例子：

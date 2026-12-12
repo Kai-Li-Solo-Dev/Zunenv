@@ -1,7 +1,7 @@
 {
   "unit": "cli",
   "file": "cli.py",
-  "sha256": "400c796061ce826e859fddb52572f4cbb12f728138fbe451ca859291d512af26",
+  "sha256": "14b3b005bfda59ba01db24bfe9b960407b1c742645944dabc75c0de76c72dfd2",
   "audit_verdict": "PASS",
-  "built_at": "2026-12-12 17:45:33"
+  "built_at": "2026-12-12 20:24:29"
 }

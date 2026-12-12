@@ -639,7 +639,8 @@ def _has_yaml_unsupported(text):
 
 def _parse_env_line(stripped):
     s = stripped
-    if s.startswith("- "):
+    had_dash = s.startswith("- ")
+    if had_dash:
         s = s[2:].strip()
     if "=" in s:
         k, v = s.split("=", 1)
@@ -647,6 +648,8 @@ def _parse_env_line(stripped):
     if ":" in s:
         k, v = s.split(":", 1)
         return (k.strip(), v.strip())
+    if had_dash and is_valid_env_name(s):
+        return (s, "")
     return (None, None)
 
 
@@ -714,7 +717,7 @@ def _compose_service_facts(svc, rel_path, repo_name, service_owners, is_override
     tp_texts = [str(svc.get("image", ""))]
     for idx, raw in svc["env_lines"]:
         key, val = _parse_env_line(raw)
-        if is_valid_env_name(str(key)):
+        if is_valid_env_name(key):
             val_str = str(val)
             facts.append(make_fact(key, boundary, "declare", rel_path, idx, raw, default=_env_value(val_str), service=svc["name"], is_override=is_override, source_rule="compose"))
             tp_texts.append(val_str)

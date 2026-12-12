@@ -8,16 +8,16 @@ Top-level CLI orchestration and output formatting for `zunenv`. Connects `store`
    - Signature: `parse_argv(argv: list[str]) -> dict`.
    - Raise `ValueError` if `argv` is not a `list` of `str`, or is empty, or subcommand is not one of `{"check", "inventory", "scan", "decide", "clear"}`.
    - Subcommand forms:
-     - `check <repo> [--json]`
-     - `inventory <repo> [--json]`
-     - `scan <repo> [--json]`
+     - `check <repo> [--json] [--mode <service|cli|library>]`
+     - `inventory <repo> [--json] [--mode <service|cli|library>]`
+     - `scan <repo> [--json] [--mode <service|cli|library>]`
      - `decide <repo> <finding_id> --status <accepted|ignored_optional|external|assigned_boundary> --reason <text> [--boundary <name>] [--json]`
      - `clear <repo> <finding_id> [--json]`
-   - Raise `ValueError` if required positional args (`repo`, or `finding_id` for `decide`/`clear`) or required flags (`--status`, `--reason` for `decide`) are missing, or if an unknown flag is passed.
-   - Return normalized dict with keys: `command`, `repo`, `json` (`bool`), `finding_id` (`str | None`), `status` (`str | None`), `reason` (`str | None`), `target_boundary` (`str | None`).
+   - Raise `ValueError` if required positional args (`repo`, or `finding_id` for `decide`/`clear`) or required flags (`--status`, `--reason` for `decide`) are missing, if `--mode` is not in `{"service", "cli", "library"}`, or if an unknown flag is passed.
+   - Return normalized dict with keys: `command`, `repo`, `json` (`bool`), `finding_id` (`str | None`), `status` (`str | None`), `reason` (`str | None`), `target_boundary` (`str | None`), `mode` (`str | None`).
 
 2. **Repository analysis pipeline (`analyze_repo`)**:
-   - Signature: `analyze_repo(repo_path: str) -> dict`.
+   - Signature: `analyze_repo(repo_path: str, mode: str | None = None) -> dict`.
    - Loads `cfg = load_config(repo_path)` and walks `walk = walk_repo(repo_path, exclude_dirs=cfg["exclude_dirs"], exclude_files=cfg["exclude_files"])`.
    - Computes `repo_name = os.path.basename(os.path.abspath(repo_path))` (fallback `"repo"` if empty).
    - Dispatches each file in `walk["files"]` by `kind`:
@@ -32,10 +32,11 @@ Top-level CLI orchestration and output formatting for `zunenv`. Connects `store`
    - Collects all `facts`, `undecideds`, `partial_parse` entries, and `third_party_consumed` vars across files.
    - Builds `coverage = make_coverage(walk["scanned"], walk["excluded"], walk["unsupported"], walk["unreadable"], partial_parse)`.
    - Loads `decisions = load_decisions(repo_path)` and `baseline = load_baseline(repo_path)`.
-   - Runs `rec = reconcile(facts, undecideds, coverage, decisions=decisions, mismatch_rules=default_mismatch_rules(), reconcile_boundaries=cfg["reconcile_boundaries"])`.
-   - Computes `exit_code = compute_exit_code(rec["verdicts"], rec["coverage"])`.
-   - Computes `baseline_diff = diff_inventories(baseline.get("vars", {}), current_vars)` if `baseline` is not `None`, else `None`, where `current_vars` maps each unique `var` name in `facts` to its sorted unique `boundaries`.
-   - Returns dict with keys: `repo`, `verdicts`, `coverage`, `summary`, `exit_code`, `stale_decisions`, `third_party_consumed`, `baseline_diff`, `vars` (`current_vars`).
+   - Resolves `eff_mode = cfg["mode"] if mode is None else mode`.
+   - Runs `verdicts = reconcile(facts, undecideds, coverage, decisions=decisions, mismatch_rules=default_mismatch_rules(), reconcile_boundaries=cfg["reconcile_boundaries"], mode=eff_mode)`.
+   - Computes `exit_code = compute_exit_code(verdicts, coverage)`.
+   - Computes `baseline_diff = diff_inventories(baseline.get("vars", {}), current_vars)` if `baseline` is not `None`, else `None`, where `current_vars` maps each boundary to its sorted unique `var` names.
+   - Returns dict with keys: `repo`, `mode`, `verdicts`, `undecided`, `coverage`, `summary`, `exit_code`, `stale_decisions`, `third_party_consumed`, `baseline_diff`, `vars` (`current_vars`).
 
 3. **Human-readable & JSON formatting (`format_report`)**:
    - Signature: `format_report(report: dict, as_json: bool = False) -> str`.
@@ -43,8 +44,8 @@ Top-level CLI orchestration and output formatting for `zunenv`. Connects `store`
    - Otherwise return concise plain text showing:
      - Header line: `zunenv: <repo> (exit <exit_code>)`
      - Summary line with counts of `aligned`, `drift`, `undecided`, `decided`, `stale_decisions`
-     - One line per non-aligned verdict (`[STATUS] <finding_id> (<var>@<boundary>) <reason>`)
-     - Coverage blind-spot line if `unsupported`, `unreadable`, or `partial_parse` is non-empty.
+     - One line per non-aligned verdict (`[STATUS] <finding_id> (<var>@<boundary>)[ (required)|(optional)][ <file>:<line>] <reason>`)
+     - Coverage blind-spot line if `unsupported`, `unreadable`, `partial_parse`, or `undecided` is non-empty (including `dynamic_or_unresolved=<N>` and up to the first 10 dynamic/unresolved items with `file:line snippet (reason)`).
 
 4. **Command execution (`run_cli`, `main`)**:
    - `run_cli(argv: list[str]) -> dict`:

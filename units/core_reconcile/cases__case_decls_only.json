@@ -205,6 +205,41 @@
     "required": null,
     "decision": null
    }
+  },
+  {
+   "名字": "third_party_service_decls_only_aligned",
+   "reqs": [
+    3
+   ],
+   "參數": [
+    "POSTGRES_PASSWORD",
+    "third_party_service",
+    [
+     {
+      "file": "compose.yml",
+      "line": 5
+     }
+    ],
+    [],
+    false,
+    false
+   ],
+   "預期": {
+    "finding_id": "third_party_service::POSTGRES_PASSWORD",
+    "var": "POSTGRES_PASSWORD",
+    "boundary": "third_party_service",
+    "verdict": "aligned",
+    "evidence": [
+     {
+      "file": "compose.yml",
+      "line": 5
+     }
+    ],
+    "rule_id": "core.third_party_implicit",
+    "detail": "",
+    "required": null,
+    "decision": null
+   }
   }
  ]
 }
