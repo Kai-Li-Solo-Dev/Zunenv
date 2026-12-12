@@ -1,5 +1,7 @@
 # Zunenv
 
+English | [繁體中文](README.zh-TW.md)
+
 Deterministic, zero-LLM static checker for environment variables and deployment config.
 
 Catches missing runtime secrets, default-value conflicts (`.env` / `Dockerfile` / code), and secrets leaked into public frontend bundles (`NEXT_PUBLIC_*`, `VITE_*`). Pure Python 3.11+, zero external dependencies.
