@@ -194,7 +194,7 @@ def _current_vars(facts):
     for f in facts:
         var = f["var"]
         b = f["boundary"]
-        result.setdefault(var, set()).add(b)
+        result.setdefault(b, set()).add(var)
     return {k: sorted(v) for k, v in result.items()}
 
 
